@@ -192,10 +192,23 @@ fun ArmaxHomeScreen(
     val poseState by hitDetector.stateFlow.collectAsStateWithLifecycle()
     val engineStats by cameraEngine.statsFlow.collectAsStateWithLifecycle()
     val trackingPose by cameraEngine.trackingPoseFlow.collectAsStateWithLifecycle()
+    val thermalState by cameraEngine.thermalStateFlow.collectAsStateWithLifecycle()
     val radarState by gpsRadar.stateFlow.collectAsStateWithLifecycle()
 
-    LaunchedEffect(settings.gpsEnabled) {
-        gpsRadar.start(settings.gpsEnabled)
+    val hudProfile = remember(settings.hudLayoutsJson, settings.activeHudPreset) {
+        settings.currentHudPresets().profileFor(settings.activeHudPreset)
+    }
+
+    LaunchedEffect(settings.thermalEcoGuard) {
+        cameraEngine.setThermalEcoGuardEnabled(settings.thermalEcoGuard)
+    }
+
+    LaunchedEffect(settings.gpsRadarMode) {
+        when (settings.gpsRadarMode) {
+            GpsRadarMode.ON -> gpsRadar.start(true)
+            GpsRadarMode.COMPASS_ONLY -> gpsRadar.start(false)
+            GpsRadarMode.OFF -> gpsRadar.stop()
+        }
     }
 
     DisposableEffect(gpsRadar) {
@@ -443,6 +456,7 @@ fun ArmaxHomeScreen(
         previewView,
         settings.lowResPreview480p,
         settings.arCoreEnabled,
+        settings.thermalEcoGuard,
     ) {
         if (!capabilities.hasCameraPermission) return@LaunchedEffect
         cameraEngine.bind(
@@ -450,6 +464,7 @@ fun ArmaxHomeScreen(
             previewView = previewView,
             lowRes480p = settings.lowResPreview480p,
             arCoreEnabled = settings.arCoreEnabled,
+            thermalEcoGuardEnabled = settings.thermalEcoGuard,
         ).onFailure { err ->
             cameraError = err.localizedMessage ?: "Camera unavailable"
         }

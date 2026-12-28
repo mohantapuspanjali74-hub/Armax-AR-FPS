@@ -19,6 +19,8 @@ import com.promyth74.armax.data.SettingsRepository
 import com.promyth74.armax.ui.ArmaxHomeScreen
 import com.promyth74.armax.ui.armory.ArmoryScreen
 import com.promyth74.armax.ui.common.TacticalModulePlaceholder
+import com.promyth74.armax.ui.lan.HostLanScreen
+import com.promyth74.armax.ui.lan.JoinLanScreen
 import com.promyth74.armax.ui.lobby.LobbyScreen
 import com.promyth74.armax.ui.settings.SettingsScreen
 import com.promyth74.armax.ui.splash.SplashLoadingScreen
@@ -115,21 +117,17 @@ fun ArmaxNavHost() {
         }
 
         composable<ArmaxRoute.HostLan> {
-            TacticalModulePlaceholder(
-                title = "HOST LAN (QR)",
-                phaseLabel = "PHASE 5 MODULE",
-                description = "Creates an offline Wi-Fi / Hotspot lobby and displays a scannable QR code with local IP, port, and match rules.",
-                accent = TacticalCyan,
+            HostLanScreen(
+                settings = settings,
+                onStartMatch = { navController.navigate(ArmaxRoute.SoloArena) },
                 onBack = { navController.popBackStack() },
             )
         }
 
         composable<ArmaxRoute.JoinLan> {
-            TacticalModulePlaceholder(
-                title = "JOIN LAN (SCAN QR)",
-                phaseLabel = "PHASE 5 MODULE",
-                description = "Scans a host QR code or listens via local UDP/mDNS discovery to join an offline LAN match with zero internet.",
-                accent = TacticalGreen,
+            JoinLanScreen(
+                settings = settings,
+                onMatchStarted = { navController.navigate(ArmaxRoute.SoloArena) },
                 onBack = { navController.popBackStack() },
             )
         }

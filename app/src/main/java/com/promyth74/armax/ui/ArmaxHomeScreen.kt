@@ -78,11 +78,15 @@ import com.promyth74.armax.game.MatchEngine
 import com.promyth74.armax.game.PlayerLifeState
 import com.promyth74.armax.game.SurvivalSystem
 import com.promyth74.armax.haptics.HapticsEngine
+import com.promyth74.armax.radar.OfflineGpsRadar
+import com.promyth74.armax.radar.RadarBlip
+import com.promyth74.armax.radar.RadarBlipType
 import com.promyth74.armax.render.ActiveRenderBackend
 import com.promyth74.armax.render.EnemyRenderEntity
 import com.promyth74.armax.render.HybridWeaponOverlay
 import com.promyth74.armax.render.WeaponAnimState
 import com.promyth74.armax.ui.arena.CombatOverlayCanvas
+import com.promyth74.armax.ui.arena.CornerUavRadar
 import com.promyth74.armax.ui.arena.DbnoAndRecallBanner
 import com.promyth74.armax.ui.arena.FloatingDamage
 import com.promyth74.armax.ui.arena.HealingWheelBar
@@ -91,6 +95,7 @@ import com.promyth74.armax.ui.arena.LootPickupBanner
 import com.promyth74.armax.ui.arena.MatchSummaryScreen
 import com.promyth74.armax.ui.arena.RpgProjectileVfx
 import com.promyth74.armax.ui.arena.SurvivalScreenVfx
+import com.promyth74.armax.ui.arena.TopCompassBar
 import com.promyth74.armax.vision.OfflinePoseHitDetector
 import com.promyth74.armax.vision.PoseDelegateMode
 import com.promyth74.armax.vision.ShotHitResult
@@ -169,10 +174,45 @@ fun ArmaxHomeScreen(
     val cameraEngine = remember(context, hitDetector) {
         ArCameraEngine(context, hitDetector)
     }
+    val gpsRadar = remember(context) { OfflineGpsRadar(context) }
 
     val poseState by hitDetector.stateFlow.collectAsStateWithLifecycle()
     val engineStats by cameraEngine.statsFlow.collectAsStateWithLifecycle()
     val trackingPose by cameraEngine.trackingPoseFlow.collectAsStateWithLifecycle()
+    val radarState by gpsRadar.stateFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(settings.gpsEnabled) {
+        gpsRadar.start(settings.gpsEnabled)
+    }
+
+    DisposableEffect(gpsRadar) {
+        onDispose { gpsRadar.stop() }
+    }
+
+    // Build radar blips from live Solo enemies & BR loot/safe zone
+    val radarBlips = remember(matchState.enemies, matchState.availableLoot, radarState.headingDeg) {
+        val enemyBlips = matchState.enemies.map { e ->
+            RadarBlip(
+                id = e.id,
+                label = e.kind.name,
+                type = RadarBlipType.ENEMY,
+                distanceMeters = (e.distanceNorm * 80.0).coerceAtLeast(4.0),
+                relativeBearingDeg = OfflineGpsRadar.relativeBearingDegrees(e.worldYawDeg, radarState.headingDeg),
+            )
+        }
+        val lootBlip = matchState.availableLoot?.let { drop ->
+            listOf(
+                RadarBlip(
+                    id = drop.id,
+                    label = drop.type.label,
+                    type = RadarBlipType.AIRDROP,
+                    distanceMeters = 32.0,
+                    relativeBearingDeg = OfflineGpsRadar.relativeBearingDegrees(25f, radarState.headingDeg),
+                ),
+            )
+        } ?: emptyList()
+        enemyBlips + lootBlip
+    }
 
     LaunchedEffect(settings.selectedGameMode, settings.teamPreference, settings.teamColorTolerance) {
         hitDetector.updateMatchContext(
@@ -510,6 +550,12 @@ fun ArmaxHomeScreen(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
+            // BGMI-style Top HUD Compass Bar + UAV Sweep Radar
+            TopCompassBar(
+                headingDeg = radarState.headingDeg,
+                blips = radarBlips,
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -535,15 +581,17 @@ fun ArmaxHomeScreen(
                             color = if (matchState.survival.isLowHp) TacticalCrimson else TacticalInk,
                         )
                         Text(
-                            text = "${matchState.mode.title.uppercase()} · ${rule.label} · ${activeBackend.label}",
+                            text = "${matchState.mode.title.uppercase()} · ${radarState.mode.label} · ${activeBackend.label}",
                             style = MaterialTheme.typography.labelSmall,
                             color = TacticalMuted,
                         )
                     }
                 }
-                TacticalStatusPill(
-                    text = if (scopeZoom > 0) "${scopeZoom}X" else "K:${matchState.kills} HS:${matchState.headshots}",
-                    accentColor = if (scopeZoom > 0) TacticalAmber else TacticalCyan,
+                CornerUavRadar(
+                    blips = radarBlips,
+                    sweepAngleDeg = (swayTimeSec * 90f) % 360f,
+                    safeZoneRadiusRatio = (matchState.safeZone.radiusMeters / 120f).coerceIn(0.15f, 0.95f),
+                    isBrMode = matchState.mode == GameMode.BR,
                 )
             }
 

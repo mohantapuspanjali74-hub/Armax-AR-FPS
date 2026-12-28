@@ -11,6 +11,8 @@ cameraX = "1.4.1"
 arcore = "1.46.0"
 filament = "1.56.0"
 mediapipeTasksVision = "0.10.18"
+zxingEmbedded = "4.3.0"
+playServicesLocation = "21.3.0"
 coroutines = "1.9.0"
 kotlinxSerializationJson = "1.7.3"
 junit = "4.13.2"
@@ -54,6 +56,10 @@ filament-utils = { group = "com.google.android.filament", name = "filament-utils
 
 # Offline Pose Landmarker (loads pose_landmarker_lite.task from assets)
 mediapipe-tasks-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediapipeTasksVision" }
+
+# Offline QR Pairing (Host QR encode + Join QR scan) & GNSS Location
+zxing-android-embedded = { group = "com.journeyapps", name = "zxing-android-embedded", version.ref = "zxingEmbedded" }
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 
 # Kotlinx
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }

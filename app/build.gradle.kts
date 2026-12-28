@@ -90,6 +90,10 @@ dependencies {
     // Offline pose landmark inference using app/src/main/assets/models/pose_landmarker_lite.task
     implementation(libs.mediapipe.tasks.vision)
 
+    // Offline QR pairing (Host QR + Join Scanner) & optional GNSS radar
+    implementation(libs.zxing.android.embedded)
+    implementation(libs.play.services.location)
+
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 

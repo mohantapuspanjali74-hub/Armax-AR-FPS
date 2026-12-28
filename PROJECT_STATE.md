@@ -3,7 +3,7 @@
 **Game:** Armax — Offline AR FPS LAN Multiplayer Game  
 **Creator:** promyth 74  
 **Package:** `com.promyth74.armax`  
-**Current Phase:** Phase 5 — Game Modes & BGMI/Free Fire Survival Systems
+**Current Phase:** Phase 6 — Offline LAN Networking & Optional GPS Direction Radar
 
 ---
 
@@ -48,25 +48,25 @@ Armax-AR-FPS/
 │   │   │   ├── ArmaxApplication.kt
 │   │   │   ├── MainActivity.kt               # Dark edge-to-edge host launching ArmaxNavHost
 │   │   │   ├── ar/ (ArCameraEngine, ArCoreHelper, RuntimeCapabilities)
-│   │   │   ├── arsenal/WeaponRegistry.kt     # 7 weapons (MP5, UMP45, Deagle, Shotgun, RPG-7, AWM, M416) + skins
-│   │   │   ├── game/
-│   │   │   │   ├── MatchEngine.kt            # FFA, TDM Red/Blue, Solo (360° Drones & Zombies), BR (5-phase zone)
-│   │   │   │   └── SurvivalSystem.kt         # Healing Wheel, DBNO 30s, Revive 5s, Recall Beacon
-│   │   │   ├── haptics/HapticsEngine.kt      # VibratorManager (API 31+) / Vibrator (API 30) waveforms
-│   │   │   ├── render/HybridRenderer.kt      # Translucent Google Filament 3D + instant 2.5D fallback
+│   │   │   ├── arsenal/WeaponRegistry.kt     # 7 weapons + skins
+│   │   │   ├── game/ (MatchEngine, SurvivalSystem)
+│   │   │   ├── haptics/HapticsEngine.kt
+│   │   │   ├── lan/
+│   │   │   │   ├── LanNetworkManager.kt      # TCP (50741) + UDP (50742) 15Hz & subnet discovery
+│   │   │   │   └── QrPairingManager.kt       # Offline ZXing BarcodeEncoder & ScanContract
+│   │   │   ├── radar/
+│   │   │   │   └── OfflineGpsRadar.kt        # FusedLocation (GNSS) + Haversine + relative bearing
+│   │   │   ├── render/HybridRenderer.kt      # Translucent Filament 3D + instant 2.5D fallback
 │   │   │   ├── vision/ (OfflinePoseHitDetector, TeamColorSampler)
 │   │   │   ├── assets/ (ModelCatalog, ProceduralFallback25D)
 │   │   │   ├── data/SettingsRepository.kt    # Jetpack DataStore Preferences persistence
 │   │   │   ├── navigation/ArmaxNavHost.kt    # Type-safe Compose Navigation graph
 │   │   │   └── ui/
-│   │   │       ├── ArmaxHomeScreen.kt        # Full live AR combat + game modes + survival HUD
+│   │   │       ├── ArmaxHomeScreen.kt        # Full AR combat + survival + compass/UAV radar HUD
 │   │   │       ├── Fallback25DRenderer.kt
-│   │   │       ├── arena/
-│   │   │       │   ├── CombatOverlayCanvas.kt   # Crosshair, hit markers, muzzle flash, RPG, AWM scope, arrows
-│   │   │       │   ├── HitboxSkeletonOverlay.kt # Optional "Show AI Hitbox Skeleton" debug overlay
-│   │   │       │   ├── SurvivalHudOverlay.kt    # Blue-Zone VFX, heal cast ring, Healing Wheel, DBNO/Recall, loot
-│   │   │       │   └── MatchSummaryScreen.kt    # Booyah/Victory summary with Kills, HS, Accuracy, Damage, Replay
+│   │   │       ├── arena/ (CombatOverlayCanvas, GpsRadarHud, HitboxSkeletonOverlay, MatchSummaryScreen, SurvivalHudOverlay)
 │   │   │       ├── armory/ArmoryScreen.kt
+│   │   │       ├── lan/ (HostLanScreen, JoinLanScreen)
 │   │   │       ├── splash/SplashLoadingScreen.kt
 │   │   │       ├── lobby/ (LobbyScreen w/ Custom Rules, WeaponShowcaseStage, CreditsModal)
 │   │   │       ├── settings/SettingsScreen.kt
@@ -78,6 +78,8 @@ Armax-AR-FPS/
 │       ├── assets/ModelCatalogTest.kt
 │       ├── data/SettingsValidationTest.kt
 │       ├── game/ (MatchEngineTest, SurvivalSystemTest)
+│       ├── lan/LanAndQrProtocolTest.kt
+│       ├── radar/OfflineGpsRadarMathTest.kt
 │       └── vision/ (HitDetectorMathTest, TeamColorSamplerTest)
 ├── PROJECT_STATE.md
 └── README.md
@@ -100,6 +102,7 @@ Armax-AR-FPS/
 - **3D Rendering:** `com.google.android.filament:filament-android / gltfio-android / filament-utils-android:1.56.0` (with instant 2.5D fallback)
 - **Optional ARCore:** `com.google.ar:core:1.46.0`
 - **Offline ML:** `com.google.mediapipe:tasks-vision:0.10.18`
+- **Offline QR & GNSS Radar:** `com.journeyapps:zxing-android-embedded:4.3.0`, `com.google.android.gms:play-services-location:21.3.0`
 - **Async & Serialization:** `kotlinx-coroutines-android:1.9.0`, `kotlinx-serialization-json:1.7.3`
 - **Testing:** `junit:4.13.2`, `androidx.test.ext:junit:1.2.1`, `androidx.test.espresso:espresso-core:3.6.1`
 
@@ -134,16 +137,13 @@ Offline ML & Custom Assets:
 - [x] **Phase 2 — Esports Tactical UI, Splash, Lobby & DataStore Persistence** (`668225e`, `0ed4679`, CI `#52340159240`)
 - [x] **Phase 3 — Vision, Markerless Hit Detection & Optional ARCore** (`ba841fd`, CI `#52341870816`)
 - [x] **Phase 4 — Arsenal, Hybrid 3D/2.5D Rendering, Combat HUD VFX & Haptics** (`f02ec60`, CI `#52343125969`)
-- [x] **Phase 5 — Game Modes & BGMI/Free Fire Survival Systems**
-  - **`MatchEngine.kt`:** All 4 core modes + Host custom rules (**Standard**, **Headshots Only**, **AWM Only**, **RPG Chaos**):
-    - **FFA:** Kill/time limit, live sorted leaderboard, respawn countdown.
-    - **TDM (Red vs Blue):** Team scoreboard, HSV torso friendly-fire blocker, squad spawn timer.
-    - **Solo (Drones & Zombies):** Escalating 360° orientation-projected waves (3DoF Rotation Vector or 6DoF ARCore), strafing drones with telegraphed lasers, approaching zombies with smooth 2.5D/3D depth scaling, melee attacks, and off-screen directional edge arrows.
-    - **Battle Royale:** 5-phase shrinking Safe Zone (GPS distance outdoors or timed virtual zone indoors), blue-zone distortion + tick damage, virtual loot/airdrop pickups (`AWM`, `RPG-7`, `Medkit`, `Bandage`, `Energy Drink`, `Ammo`, `Recall Beacon`), Alive counter, and **Booyah! #1** victory screen.
-  - **`SurvivalSystem.kt` + `SurvivalHudOverlay.kt`:** Healing Wheel (**Medkit** 6s → 100%, **Bandage** 3s → +25 up to 75%, **Energy Drink** 3.5s → passive HP regen + 1.2x speed/reload boost) with circular cast ring around crosshair (auto-canceled on fire), **DBNO** 30s bleed-out (red pulse + SOS beacon), **5s Hold Revive**, and **Recall Beacon** respawn timer.
-  - **`MatchSummaryScreen.kt`:** Kills, Headshots, Accuracy (%), Damage, mode standings, **Play Again**, and **Return to Lobby**.
-  - Unit tests (`SurvivalSystemTest.kt`, `MatchEngineTest.kt`).
+- [x] **Phase 5 — Game Modes & BGMI/Free Fire Survival Systems** (`29bfeb5`, CI `#52345101625`)
+- [x] **Phase 6 — Offline LAN Networking & Optional GPS Direction Radar**
+  - **`LanNetworkManager.kt`:** KryoNet-inspired pure Kotlin Coroutines **TCP (`50741`) + UDP (`50742`)** engine with zero cloud/internet dependencies: reliable lobby join/ready, team sync, mode & custom rules, weapon/skin IDs, shot/hit verification, survival events, safe zone sync, kill feed, **15Hz** player telemetry UDP loop, and local subnet broadcast discovery for **Nearby LAN Rooms**.
+  - **`QrPairingManager.kt` + `HostLanScreen.kt` + `JoinLanScreen.kt`:** Offline ZXing `BarcodeEncoder` QR generation encoding `{ip, tcpPort, udpPort, roomName, mode, hostName}`, manual IP fallback, offline `ScanContract` QR scanner, and one-tap Nearby Room discovery.
+  - **`OfflineGpsRadar.kt` + `GpsRadarHud.kt`:** Offline GNSS `FusedLocationProviderClient` + `TYPE_ROTATION_VECTOR` compass azimuth, exact **Haversine distance (m)** and **relative bearing (`-180°..+180°`)**, BGMI-style **Top HUD Compass Bar**, and **Corner UAV Sweep Radar** with shrinking BR Safe Zone circle. Cleanly degrades to Compass-Only / Indoor Virtual mode when GPS is off or unavailable.
+  - Unit tests (`LanAndQrProtocolTest.kt`, `OfflineGpsRadarMathTest.kt`).
 
 ## 7. Planned Next Phases
 
-- [ ] **Phase 6:** Offline LAN multiplayer (Host QR code generation, Join QR scanning, UDP/mDNS discovery, authoritative host match sync) & interactive HUD layout editor.
+- [ ] **Phase 7:** Interactive HUD Layout Editor, procedural offline SFX audio engine, and final polish/release checks.

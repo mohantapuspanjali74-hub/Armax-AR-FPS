@@ -11,14 +11,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.promyth74.armax.core.theme.TacticalAmber
-import com.promyth74.armax.core.theme.TacticalCyan
-import com.promyth74.armax.core.theme.TacticalGreen
 import com.promyth74.armax.data.ArmaxSettings
 import com.promyth74.armax.data.SettingsRepository
+import com.promyth74.armax.hud.HudLayoutPresets
 import com.promyth74.armax.ui.ArmaxHomeScreen
 import com.promyth74.armax.ui.armory.ArmoryScreen
-import com.promyth74.armax.ui.common.TacticalModulePlaceholder
+import com.promyth74.armax.ui.hud.CustomHudEditorScreen
 import com.promyth74.armax.ui.lan.HostLanScreen
 import com.promyth74.armax.ui.lan.JoinLanScreen
 import com.promyth74.armax.ui.lobby.LobbyScreen
@@ -151,11 +149,18 @@ fun ArmaxNavHost() {
         }
 
         composable<ArmaxRoute.HudEditor> {
-            TacticalModulePlaceholder(
-                title = "HUD EDITOR",
-                phaseLabel = "UPCOMING MODULE",
-                description = "Drag, resize, and tune opacity for fire, reload, crouch, and gyro controls saved directly to your local DataStore profile.",
-                accent = TacticalAmber,
+            CustomHudEditorScreen(
+                settings = settings,
+                onSaveLayout = { activeSlot, allPresets ->
+                    scope.launch {
+                        repository.update {
+                            it.copy(
+                                activeHudPreset = activeSlot,
+                                hudLayoutsJson = HudLayoutPresets.encodeAll(allPresets),
+                            )
+                        }
+                    }
+                },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -165,6 +170,8 @@ fun ArmaxNavHost() {
                 settings = settings,
                 onUpdate = { transform -> scope.launch { repository.update(transform) } },
                 onReset = { scope.launch { repository.resetDefaults() } },
+                onOpenHudEditor = { navController.navigate(ArmaxRoute.HudEditor) },
+                onOpenCustomAssets = { navController.navigate(ArmaxRoute.CustomAssets) },
                 onBack = { navController.popBackStack() },
             )
         }

@@ -28,4 +28,23 @@ class SettingsValidationTest {
         assertEquals(GameMode.TDM, GameMode.fromId("TDM"))
         assertEquals(GameMode.SOLO, GameMode.fromId("UNKNOWN"))
     }
+
+    @Test
+    fun phase7HelpersClampAndMapCorrectly() {
+        assertEquals(listOf(30, 60), SettingsSanitizer.CORE_FPS_CAPS)
+        assertEquals(0.04f, SettingsSanitizer.clampAimAssistRadius(0.0f), 0.001f)
+        assertEquals(0.30f, SettingsSanitizer.clampAimAssistRadius(1.0f), 0.001f)
+        assertEquals(HapticLevel.OFF, HapticLevel.fromFactor(0f))
+        assertEquals(HapticLevel.LIGHT, HapticLevel.fromFactor(0.35f))
+        assertEquals(HapticLevel.MEDIUM, HapticLevel.fromFactor(0.70f))
+        assertEquals(HapticLevel.HEAVY, HapticLevel.fromFactor(1.0f))
+        assertEquals(
+            com.promyth74.armax.hud.HudPresetSlot.FOUR_FINGER_CLAW,
+            com.promyth74.armax.hud.HudPresetSlot.fromName("FOUR_FINGER_CLAW"),
+        )
+        assertEquals(
+            com.promyth74.armax.hud.HudPresetSlot.TWO_FINGER,
+            com.promyth74.armax.hud.HudPresetSlot.fromName("INVALID"),
+        )
+    }
 }

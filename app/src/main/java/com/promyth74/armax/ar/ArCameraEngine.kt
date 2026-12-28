@@ -51,6 +51,7 @@ class ArCameraEngine(
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     val arCoreHelper = ArCoreHelper(appContext)
+    val thermalGuard = ThermalEcoGuard(appContext)
 
     private var cameraProvider: ProcessCameraProvider? = null
     private var activeCamera: Camera? = null
@@ -62,18 +63,27 @@ class ArCameraEngine(
     val statsFlow: StateFlow<CameraEngineStats> = _statsFlow.asStateFlow()
 
     val trackingPoseFlow: StateFlow<TrackingPose> = arCoreHelper.poseFlow
+    val thermalStateFlow: StateFlow<ThermalStateLevel> = thermalGuard.stateFlow
+
+    fun setThermalEcoGuardEnabled(enabled: Boolean) {
+        thermalGuard.setEnabled(enabled)
+    }
 
     suspend fun bind(
         lifecycleOwner: LifecycleOwner,
         previewView: PreviewView,
         lowRes480p: Boolean,
         arCoreEnabled: Boolean,
+        thermalEcoGuardEnabled: Boolean = true,
         lensFacing: Int = CameraSelector.LENS_FACING_BACK,
     ): Result<Unit> = runCatching {
         val targetPreviewSize = if (lowRes480p) Size(640, 480) else Size(1280, 720)
         val previewLabel = if (lowRes480p) "480p (640x480)" else "720p (1280x720)"
         val targetAnalysisSize = Size(480, 360)
         val rotation = DisplayRotationHelper.currentSurfaceRotation(appContext)
+
+        thermalGuard.setEnabled(thermalEcoGuardEnabled)
+        thermalGuard.start()
 
         // Start optional ARCore / 3DoF gyro fallback without blocking CameraX
         arCoreHelper.start(
@@ -143,6 +153,10 @@ class ArCameraEngine(
 
     private fun processFrame(imageProxy: ImageProxy, isFrontCamera: Boolean) {
         val now = SystemClock.uptimeMillis()
+        if (!thermalGuard.shouldProcessFrame(now)) {
+            imageProxy.close()
+            return
+        }
         if (lastFrameMs > 0L) {
             val dt = (now - lastFrameMs).coerceAtLeast(1L)
             val instFps = 1000f / dt.toFloat()
@@ -164,6 +178,7 @@ class ArCameraEngine(
     }
 
     fun release() {
+        thermalGuard.stop()
         arCoreHelper.stop()
         cameraProvider?.unbindAll()
         activeCamera = null

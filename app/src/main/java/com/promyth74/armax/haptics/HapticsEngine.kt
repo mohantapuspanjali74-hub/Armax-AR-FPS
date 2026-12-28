@@ -7,6 +7,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import com.promyth74.armax.arsenal.WeaponClass
 import com.promyth74.armax.data.ArmaxSettings
+import com.promyth74.armax.data.HapticLevel
 
 /**
  * Tactile haptics engine supporting Android 12+ (`VibratorManager`) and Android 11 (`Vibrator`,
@@ -87,8 +88,8 @@ class HapticsEngine(context: Context) {
     }
 
     fun playExplosion(settings: ArmaxSettings) {
-        if (!settings.vibrationEnabled || settings.vibFire <= 0.02f) return
-        val level = settings.vibFire.coerceIn(0f, 1f)
+        if (!settings.vibrationEnabled || settings.vibExplosion <= 0.02f) return
+        val level = settings.vibExplosion.coerceIn(0f, 1f)
         dispatch(
             waveform(
                 timings = longArrayOf(0, 140, 35, 110, 35, 70),
@@ -107,6 +108,18 @@ class HapticsEngine(context: Context) {
                 amplitudes = intArrayOf(0, scale(190, level), 0, scale(130, level)),
             ),
         )
+    }
+
+    fun previewLevel(level: HapticLevel) {
+        if (level == HapticLevel.OFF) return
+        val amp = scale(230, level.factor).coerceAtLeast(1)
+        val dur = when (level) {
+            HapticLevel.LIGHT -> 20L
+            HapticLevel.MEDIUM -> 38L
+            HapticLevel.HEAVY -> 60L
+            HapticLevel.OFF -> return
+        }
+        dispatch(oneShot(dur, amp))
     }
 
     private fun oneShot(durationMs: Long, amplitude: Int): VibrationEffect =

@@ -7,18 +7,23 @@ import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CenterFocusStrong
@@ -27,6 +32,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,7 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -54,23 +62,27 @@ import com.promyth74.armax.R
 import com.promyth74.armax.ar.ArCameraEngine
 import com.promyth74.armax.ar.GpsStatus
 import com.promyth74.armax.ar.RuntimeCapabilityProbe
+import com.promyth74.armax.ar.ThermalStateLevel
 import com.promyth74.armax.ar.TrackingMode
 import com.promyth74.armax.arsenal.WeaponRegistry
 import com.promyth74.armax.core.camera.CameraPermissions
 import com.promyth74.armax.core.theme.TacticalAmber
 import com.promyth74.armax.core.theme.TacticalBlueTeam
+import com.promyth74.armax.core.theme.TacticalBorder
 import com.promyth74.armax.core.theme.TacticalCrimson
 import com.promyth74.armax.core.theme.TacticalCyan
 import com.promyth74.armax.core.theme.TacticalGreen
 import com.promyth74.armax.core.theme.TacticalInk
 import com.promyth74.armax.core.theme.TacticalMuted
+import com.promyth74.armax.core.theme.TacticalSurfaceGlass
 import com.promyth74.armax.core.ui.ArmaxScaffold
 import com.promyth74.armax.core.ui.PermissionGateCard
-import com.promyth74.armax.core.ui.TacticalActionButton
 import com.promyth74.armax.core.ui.TacticalBevelCard
 import com.promyth74.armax.core.ui.TacticalStatusPill
 import com.promyth74.armax.data.ArmaxSettings
 import com.promyth74.armax.data.GameMode
+import com.promyth74.armax.data.GpsRadarMode
+import com.promyth74.armax.data.GyroMode
 import com.promyth74.armax.game.CustomMatchRule
 import com.promyth74.armax.game.EnemyKind
 import com.promyth74.armax.game.LootType
@@ -78,6 +90,7 @@ import com.promyth74.armax.game.MatchEngine
 import com.promyth74.armax.game.PlayerLifeState
 import com.promyth74.armax.game.SurvivalSystem
 import com.promyth74.armax.haptics.HapticsEngine
+import com.promyth74.armax.hud.HudElementId
 import com.promyth74.armax.radar.OfflineGpsRadar
 import com.promyth74.armax.radar.RadarBlip
 import com.promyth74.armax.radar.RadarBlipType
@@ -96,8 +109,8 @@ import com.promyth74.armax.ui.arena.MatchSummaryScreen
 import com.promyth74.armax.ui.arena.RpgProjectileVfx
 import com.promyth74.armax.ui.arena.SurvivalScreenVfx
 import com.promyth74.armax.ui.arena.TopCompassBar
+import com.promyth74.armax.ui.hud.HudAnchorBox
 import com.promyth74.armax.vision.OfflinePoseHitDetector
-import com.promyth74.armax.vision.PoseDelegateMode
 import com.promyth74.armax.vision.ShotHitResult
 import kotlin.math.abs
 import kotlin.math.sin
@@ -344,10 +357,11 @@ fun ArmaxHomeScreen(
         val effectiveHit = if (poseHit != ShotHitResult.NONE) {
             poseHit
         } else {
+            val hitHalfX = if (settings.aimAssist) settings.aimAssistRadius.coerceIn(0.08f, 0.24f) else 0.08f
             val hitEnemy = matchState.enemies.firstOrNull { enemy ->
                 val sx = MatchEngine.projectEnemyScreenX(enemy.worldYawDeg, trackingPose.azimuthDeg)
                     ?: return@firstOrNull false
-                abs(sx - 0.5f) < 0.14f && abs(enemy.verticalNorm - 0.5f) < 0.22f
+                abs(sx - 0.5f) < hitHalfX && abs(enemy.verticalNorm - 0.5f) < 0.22f
             }
             if (hitEnemy != null) {
                 hitEnemyId = hitEnemy.id
@@ -526,6 +540,16 @@ fun ArmaxHomeScreen(
         // Survival VFX (Blue-Zone vignette, DBNO red pulse, circular heal cast ring)
         SurvivalScreenVfx(matchState = matchState, pulsePhase = pulsePhase)
 
+        // Compute active gyro multiplier based on GyroMode & scope sensitivity
+        val gyroActive = settings.gyroMode == GyroMode.ALWAYS_ON ||
+            (settings.gyroMode == GyroMode.SCOPE_ON && scopeZoom > 0)
+        val activeAimSensitivity = when (scopeZoom) {
+            4 -> settings.scope4xSensitivity
+            8 -> settings.scope8xSensitivity
+            else -> settings.adsSensitivity
+        }
+        val gyroFactor = if (gyroActive) settings.gyroSensitivity * activeAimSensitivity else 0f
+
         // Combat VFX Overlay (crosshair, hit markers, muzzle flash, RPG, AWM scope, damage, edge arrows)
         CombatOverlayCanvas(
             crosshairSpreadPx = weapon.spreadRadiusPx * 0.35f + recoilKick * 34f,
@@ -533,130 +557,340 @@ fun ArmaxHomeScreen(
             hitMarkerAlpha = hitMarkerAlpha,
             muzzleFlashAlpha = muzzleFlashAlpha,
             scopeZoom = scopeZoom,
-            gyroTiltX = trackingPose.rollDeg * if (settings.gyroEnabled) settings.gyroSensitivity else 0f,
-            gyroTiltY = trackingPose.pitchDeg * if (settings.gyroEnabled) settings.gyroSensitivity else 0f,
+            gyroTiltX = trackingPose.rollDeg * gyroFactor,
+            gyroTiltY = trackingPose.pitchDeg * gyroFactor,
             rpgVfx = rpgVfx,
             floatingDamages = floatingDamages,
             threatAnglesDeg = offscreenAngles,
             lowHpAlpha = lowHpPulse,
         )
 
-        // Top HUD status & live mode scoreboard
-        Column(
+        // Back arrow & optional GPS / camera status in safe top-left edge
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
+                .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+                .padding(start = 4.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // BGMI-style Top HUD Compass Bar + UAV Sweep Radar
-            TopCompassBar(
-                headingDeg = radarState.headingDeg,
-                blips = radarBlips,
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back to Lobby",
-                                tint = TacticalCyan,
-                            )
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = "${weapon.name.uppercase()} · HP ${matchState.survival.hp}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (matchState.survival.isLowHp) TacticalCrimson else TacticalInk,
-                        )
-                        Text(
-                            text = "${matchState.mode.title.uppercase()} · ${radarState.mode.label} · ${activeBackend.label}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TacticalMuted,
-                        )
-                    }
-                }
-                CornerUavRadar(
-                    blips = radarBlips,
-                    sweepAngleDeg = (swayTimeSec * 90f) % 360f,
-                    safeZoneRadiusRatio = (matchState.safeZone.radiusMeters / 120f).coerceIn(0.15f, 0.95f),
-                    isBrMode = matchState.mode == GameMode.BR,
-                )
-            }
-
-            // Mode-specific live HUD pills
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                when (matchState.mode) {
-                    GameMode.SOLO -> {
-                        TacticalStatusPill("WAVE ${matchState.wave}", TacticalAmber)
-                        TacticalStatusPill("${matchState.enemies.size} HOSTILES", TacticalCrimson)
-                    }
-                    GameMode.BR -> {
-                        TacticalStatusPill("ALIVE ${matchState.aliveCount}", TacticalAmber)
-                        TacticalStatusPill(
-                            "ZONE P${matchState.safeZone.phase} · ${matchState.safeZone.radiusMeters.toInt()}m",
-                            if (matchState.safeZone.isOutsideSafeZone) TacticalCrimson else TacticalBlueTeam,
-                        )
-                    }
-                    GameMode.TDM -> {
-                        TacticalStatusPill("RED ${matchState.redScore}", TacticalCrimson)
-                        TacticalStatusPill("BLUE ${matchState.blueScore}", TacticalBlueTeam)
-                    }
-                    GameMode.FFA -> {
-                        val timeLeft = (matchState.timeLimitSec - matchState.elapsedSec).toInt().coerceAtLeast(0)
-                        TacticalStatusPill("TARGET ${matchState.kills}/${matchState.killLimit}", TacticalAmber)
-                        TacticalStatusPill("${timeLeft}s", TacticalCyan)
-                    }
-                }
-                TacticalStatusPill(
-                    text = trackingPose.mode.label,
-                    accentColor = if (trackingPose.mode == TrackingMode.ARCORE_6DOF) TacticalGreen else TacticalCyan,
-                )
-            }
-
-            matchState.lastBannerMessage?.let { msg ->
-                TacticalStatusPill(text = msg, accentColor = TacticalAmber)
-            }
-
-            if (capabilities.gpsStatus == GpsStatus.PERMISSION_NOT_GRANTED) {
-                TextButton(
-                    onClick = {
-                        optionalLocationLauncher.launch(CameraPermissions.OPTIONAL_LOCATION.toTypedArray())
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.enable_gps_optional),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TacticalAmber,
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back to Lobby",
+                        tint = TacticalCyan,
                     )
                 }
             }
-
+            if (thermalState != ThermalStateLevel.COOL) {
+                TacticalStatusPill(
+                    text = "${thermalState.label} · ${thermalState.targetFpsLabel}",
+                    accentColor = if (thermalState == ThermalStateLevel.CRITICAL) TacticalCrimson else TacticalAmber,
+                )
+            }
             cameraError?.let { err ->
                 TacticalStatusPill(text = "CAM: $err", accentColor = TacticalCrimson)
             }
         }
 
-        // Bottom Combat HUD, Healing Wheel, Loot Banner, DBNO/Recall Banner
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        // Dynamic BGMI / Free Fire customizable HUD driven by active HudLayoutProfile
+        val density = LocalDensity.current
+        val quickSlotWeapons = remember(weapon.id) {
+            val base = WeaponRegistry.WEAPONS.take(3).toMutableList()
+            if (base.none { it.id == weapon.id }) {
+                base[0] = weapon
+            }
+            base
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val parentW = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+            val parentH = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
+
+            // 1. TOP_COMPASS (hidden when GPS Radar Mode is OFF)
+            if (settings.gpsRadarMode != GpsRadarMode.OFF) {
+                HudAnchorBox(
+                    config = hudProfile.configFor(HudElementId.TOP_COMPASS),
+                    parentWidthPx = parentW,
+                    parentHeightPx = parentH,
+                ) {
+                    TopCompassBar(
+                        headingDeg = radarState.headingDeg,
+                        blips = radarBlips,
+                        modifier = Modifier.width(260.dp),
+                    )
+                }
+            }
+
+            // 2. CORNER_RADAR (hidden when GPS Radar Mode is OFF)
+            if (settings.gpsRadarMode != GpsRadarMode.OFF) {
+                HudAnchorBox(
+                    config = hudProfile.configFor(HudElementId.CORNER_RADAR),
+                    parentWidthPx = parentW,
+                    parentHeightPx = parentH,
+                ) {
+                    CornerUavRadar(
+                        blips = radarBlips,
+                        sweepAngleDeg = (swayTimeSec * 90f) % 360f,
+                        safeZoneRadiusRatio = (matchState.safeZone.radiusMeters / 120f).coerceIn(0.15f, 0.95f),
+                        isBrMode = matchState.mode == GameMode.BR,
+                    )
+                }
+            }
+
+            // 3. KILL_FEED (mode score, tracking badge, banner messages)
+            HudAnchorBox(
+                config = hudProfile.configFor(HudElementId.KILL_FEED),
+                parentWidthPx = parentW,
+                parentHeightPx = parentH,
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        when (matchState.mode) {
+                            GameMode.SOLO -> {
+                                TacticalStatusPill("W${matchState.wave}", TacticalAmber)
+                                TacticalStatusPill("${matchState.enemies.size} HOSTILES", TacticalCrimson)
+                            }
+                            GameMode.BR -> {
+                                TacticalStatusPill("ALIVE ${matchState.aliveCount}", TacticalAmber)
+                                TacticalStatusPill(
+                                    "Z${matchState.safeZone.phase} ${matchState.safeZone.radiusMeters.toInt()}m",
+                                    if (matchState.safeZone.isOutsideSafeZone) TacticalCrimson else TacticalBlueTeam,
+                                )
+                            }
+                            GameMode.TDM -> {
+                                TacticalStatusPill("R ${matchState.redScore}", TacticalCrimson)
+                                TacticalStatusPill("B ${matchState.blueScore}", TacticalBlueTeam)
+                            }
+                            GameMode.FFA -> {
+                                val timeLeft = (matchState.timeLimitSec - matchState.elapsedSec).toInt().coerceAtLeast(0)
+                                TacticalStatusPill("${matchState.kills}/${matchState.killLimit}", TacticalAmber)
+                                TacticalStatusPill("${timeLeft}s", TacticalCyan)
+                            }
+                        }
+                        TacticalStatusPill(
+                            text = if (trackingPose.mode == TrackingMode.ARCORE_6DOF) "6DoF" else "3DoF",
+                            accentColor = if (trackingPose.mode == TrackingMode.ARCORE_6DOF) TacticalGreen else TacticalCyan,
+                        )
+                    }
+                    matchState.lastBannerMessage?.let { msg ->
+                        TacticalStatusPill(text = msg, accentColor = TacticalAmber)
+                    }
+                    if (capabilities.gpsStatus == GpsStatus.PERMISSION_NOT_GRANTED && settings.gpsRadarMode == GpsRadarMode.ON) {
+                        TextButton(
+                            onClick = {
+                                optionalLocationLauncher.launch(CameraPermissions.OPTIONAL_LOCATION.toTypedArray())
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(R.string.enable_gps_optional),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TacticalAmber,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. HP_ARMOR_BAR (HP, Boost, Weapon & Ammo readout)
+            HudAnchorBox(
+                config = hudProfile.configFor(HudElementId.HP_ARMOR_BAR),
+                parentWidthPx = parentW,
+                parentHeightPx = parentH,
+            ) {
+                TacticalBevelCard(
+                    accentColor = if (matchState.survival.isLowHp) TacticalCrimson else TacticalCyan,
+                    cutPx = 10f,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "HP ${matchState.survival.hp}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (matchState.survival.isLowHp) TacticalCrimson else TacticalGreen,
+                        )
+                        Text(
+                            text = if (isReloading) "RLD ${(reloadProgress * 100).toInt()}%" else "$ammo/${weapon.magazineSize}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (ammo == 0) TacticalCrimson else TacticalAmber,
+                        )
+                        Text(
+                            text = "${weapon.name.uppercase()} · ${activeBackend.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TacticalMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // 5. FIRE_LEFT
+            HudAnchorBox(
+                config = hudProfile.configFor(HudElementId.FIRE_LEFT),
+                parentWidthPx = parentW,
+                parentHeightPx = parentH,
+            ) {
+                CircularHudActionButton(
+                    label = "FIRE",
+                    icon = Icons.Rounded.GpsFixed,
+                    accentColor = TacticalAmber,
+                    filled = true,
+                    sizeDp = 58,
+                    onClick = { fireShot() },
+                )
+            }
+
+            // 6. FIRE_RIGHT
+            HudAnchorBox(
+                config = hudProfile.configFor(HudElementId.FIRE_RIGHT),
+                parentWidthPx = parentW,
+                parentHeightPx = parentH,
+            ) {
+                CircularHudActionButton(
+                    label = "FIRE",
+                    icon = Icons.Rounded.GpsFixed,
+                    accentColor = TacticalAmber,
+                    filled = true,
+                    sizeDp = 64,
+                    onClick = { fireShot() },
+                )
+            }
+
+            // 7. SCOPE_ADS
+            if (weapon.supportsScope) {
+                HudAnchorBox(
+                    config = hudProfile.configFor(HudElementId.SCOPE_ADS),
+                    parentWidthPx = parentW,
+                    parentHeightPx = parentH,
+                ) {
+                    CircularHudActionButton(
+                        label = when (scopeZoom) {
+                            0 -> "4X"
+                            4 -> "8X"
+                            else -> "HIP"
+                        },
+                        icon = Icons.Rounded.CenterFocusStrong,
+                        accentColor = TacticalGreen,
+                        filled = scopeZoom > 0,
+                        sizeDp = 50,
+                        onClick = {
+                            scopeZoom = when (scopeZoom) {
+                                0 -> 4
+                                4 -> 8
+                                else -> 0
+                            }
+                        },
+                    )
+                }
+            }
+
+            // 8. RELOAD
+            HudAnchorBox(
+                config = hudProfile.configFor(HudElementId.RELOAD),
+                parentWidthPx = parentW,
+                parentHeightPx = parentH,
+            ) {
+                CircularHudActionButton(
+                    label = "RLD",
+                    icon = Icons.Rounded.Refresh,
+                    accentColor = TacticalCyan,
+                    filled = false,
+                    sizeDp = 48,
+                    onClick = { triggerReload() },
+                )
+            }
+
+            // 9–11. WEAPON_SLOT_1..3
+            if (onSelectWeapon != null && rule != CustomMatchRule.AWM_ONLY && rule != CustomMatchRule.RPG_CHAOS) {
+                val slotIds = listOf(
+                    HudElementId.WEAPON_SLOT_1,
+                    HudElementId.WEAPON_SLOT_2,
+                    HudElementId.WEAPON_SLOT_3,
+                )
+                slotIds.forEachIndexed { idx, slotId ->
+                    val slotWeapon = quickSlotWeapons.getOrNull(idx) ?: return@forEachIndexed
+                    val selected = slotWeapon.id == weapon.id
+                    HudAnchorBox(
+                        config = hudProfile.configFor(slotId),
+                        parentWidthPx = parentW,
+                        parentHeightPx = parentH,
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .width(84.dp)
+                                .clickable { onSelectWeapon(slotWeapon.id) },
+                            color = if (selected) TacticalAmber.copy(alpha = 0.25f) else TacticalSurfaceGlass,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, if (selected) TacticalAmber else TacticalBorder),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = slotWeapon.name.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) TacticalAmber else TacticalInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 12. MEDKIT_WHEEL
+            if (matchState.survival.lifeState == PlayerLifeState.ALIVE) {
+                HudAnchorBox(
+                    config = hudProfile.configFor(HudElementId.MEDKIT_WHEEL),
+                    parentWidthPx = parentW,
+                    parentHeightPx = parentH,
+                ) {
+                    HealingWheelBar(
+                        survival = matchState.survival,
+                        onSelectHeal = { item ->
+                            matchState = matchState.copy(
+                                survival = SurvivalSystem.startHealCast(matchState.survival, item),
+                            )
+                        },
+                        onCancelHeal = {
+                            matchState = matchState.copy(
+                                survival = SurvivalSystem.cancelHealCast(matchState.survival),
+                            )
+                        },
+                        modifier = Modifier.width(232.dp),
+                    )
+                }
+            }
+
+            // 13. REVIVE_RECALL (shows automatically when DBNO or Eliminated)
+            HudAnchorBox(
+                config = hudProfile.configFor(HudElementId.REVIVE_RECALL),
+                parentWidthPx = parentW,
+                parentHeightPx = parentH,
+            ) {
+                DbnoAndRecallBanner(
+                    survival = matchState.survival,
+                    onHoldReviveTick = { holdingRevive = true },
+                    onReleaseRevive = {
+                        holdingRevive = false
+                        matchState = matchState.copy(survival = SurvivalSystem.cancelRevive(matchState.survival))
+                    },
+                    onUseRecallBeacon = {
+                        matchState = matchState.copy(survival = SurvivalSystem.triggerRecallBeacon(matchState.survival))
+                    },
+                    modifier = Modifier.widthIn(max = 280.dp),
+                )
+            }
+
+            // Loot / Airdrop pickup prompt (context-sensitive)
             matchState.availableLoot?.let { loot ->
                 LootPickupBanner(
                     loot = loot,
@@ -667,125 +901,11 @@ fun ArmaxHomeScreen(
                         if (picked == LootType.RPG7) onSelectWeapon?.invoke("rpg7")
                         if (picked == LootType.AMMO) ammo = weapon.magazineSize
                     },
-                )
-            }
-
-            DbnoAndRecallBanner(
-                survival = matchState.survival,
-                onHoldReviveTick = { holdingRevive = true },
-                onReleaseRevive = {
-                    holdingRevive = false
-                    matchState = matchState.copy(survival = SurvivalSystem.cancelRevive(matchState.survival))
-                },
-                onUseRecallBeacon = {
-                    matchState = matchState.copy(survival = SurvivalSystem.triggerRecallBeacon(matchState.survival))
-                },
-            )
-
-            // Healing Wheel (Medkit 6s, Bandage 3s, Energy Drink 3.5s)
-            if (matchState.survival.lifeState == PlayerLifeState.ALIVE) {
-                HealingWheelBar(
-                    survival = matchState.survival,
-                    onSelectHeal = { item ->
-                        matchState = matchState.copy(
-                            survival = SurvivalSystem.startHealCast(matchState.survival, item),
-                        )
-                    },
-                    onCancelHeal = {
-                        matchState = matchState.copy(
-                            survival = SurvivalSystem.cancelHealCast(matchState.survival),
-                        )
-                    },
-                )
-            }
-
-            TacticalBevelCard(
-                modifier = Modifier.fillMaxWidth(),
-                accentColor = TacticalCyan,
-                highlighted = true,
-                cutPx = 16f,
-            ) {
-                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (onSelectWeapon != null && rule != CustomMatchRule.AWM_ONLY && rule != CustomMatchRule.RPG_CHAOS) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(WeaponRegistry.WEAPONS, key = { it.id }) { w ->
-                                TacticalStatusPill(
-                                    text = w.name.uppercase(),
-                                    accentColor = if (w.id == weapon.id) TacticalAmber else TacticalMuted,
-                                    modifier = Modifier.clickable { onSelectWeapon(w.id) },
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (isReloading) {
-                                "RELOADING ${(reloadProgress * 100).toInt()}%"
-                            } else {
-                                "AMMO $ammo / ${weapon.magazineSize}"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (ammo == 0) TacticalCrimson else TacticalAmber,
-                        )
-                        Text(
-                            text = "BOOST ${matchState.survival.boost.toInt()}% · POSE ${poseState.activeDelegate.label}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TacticalMuted,
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TacticalActionButton(
-                            label = "FIRE",
-                            onClick = { fireShot() },
-                            icon = Icons.Rounded.GpsFixed,
-                            accentColor = TacticalAmber,
-                            filled = true,
-                            modifier = Modifier.weight(1.4f),
-                        )
-                        TacticalActionButton(
-                            label = "RELOAD",
-                            onClick = { triggerReload() },
-                            icon = Icons.Rounded.Refresh,
-                            accentColor = TacticalCyan,
-                            filled = false,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (weapon.supportsScope) {
-                            TacticalActionButton(
-                                label = when (scopeZoom) {
-                                    0 -> "4X"
-                                    4 -> "8X"
-                                    else -> "HIP"
-                                },
-                                onClick = {
-                                    scopeZoom = when (scopeZoom) {
-                                        0 -> 4
-                                        4 -> 8
-                                        else -> 0
-                                    }
-                                },
-                                icon = Icons.Rounded.CenterFocusStrong,
-                                accentColor = TacticalGreen,
-                                filled = scopeZoom > 0,
-                                modifier = Modifier.weight(0.8f),
-                            )
-                        }
-                    }
-                }
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 72.dp),
+                )
             }
         }
 
@@ -808,6 +928,44 @@ fun ArmaxHomeScreen(
                     )
                 },
                 onExitToLobby = { onBack?.invoke() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CircularHudActionButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accentColor: androidx.compose.ui.graphics.Color,
+    filled: Boolean,
+    sizeDp: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        color = if (filled) accentColor.copy(alpha = 0.28f) else TacticalSurfaceGlass,
+        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.9f)),
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = accentColor,
+                modifier = Modifier.size((sizeDp * 0.36f).dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = TacticalInk,
+                maxLines = 1,
             )
         }
     }

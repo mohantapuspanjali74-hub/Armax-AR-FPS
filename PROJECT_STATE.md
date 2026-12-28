@@ -3,7 +3,7 @@
 **Game:** Armax — Offline AR FPS LAN Multiplayer Game  
 **Creator:** promyth 74  
 **Package:** `com.promyth74.armax`  
-**Current Phase:** Phase 6 — Offline LAN Networking & Optional GPS Direction Radar
+**Current Phase:** Phase 7 — Custom HUD Editor & Complete BGMI/Free Fire Settings UI
 
 ---
 
@@ -138,12 +138,24 @@ Offline ML & Custom Assets:
 - [x] **Phase 3 — Vision, Markerless Hit Detection & Optional ARCore** (`ba841fd`, CI `#52341870816`)
 - [x] **Phase 4 — Arsenal, Hybrid 3D/2.5D Rendering, Combat HUD VFX & Haptics** (`f02ec60`, CI `#52343125969`)
 - [x] **Phase 5 — Game Modes & BGMI/Free Fire Survival Systems** (`29bfeb5`, CI `#52345101625`)
-- [x] **Phase 6 — Offline LAN Networking & Optional GPS Direction Radar**
+- [x] **Phase 6 — Offline LAN Networking & Optional GPS Direction Radar** (`54ffcf6`, CI `#52346579894`)
   - **`LanNetworkManager.kt`:** KryoNet-inspired pure Kotlin Coroutines **TCP (`50741`) + UDP (`50742`)** engine with zero cloud/internet dependencies: reliable lobby join/ready, team sync, mode & custom rules, weapon/skin IDs, shot/hit verification, survival events, safe zone sync, kill feed, **15Hz** player telemetry UDP loop, and local subnet broadcast discovery for **Nearby LAN Rooms**.
   - **`QrPairingManager.kt` + `HostLanScreen.kt` + `JoinLanScreen.kt`:** Offline ZXing `BarcodeEncoder` QR generation encoding `{ip, tcpPort, udpPort, roomName, mode, hostName}`, manual IP fallback, offline `ScanContract` QR scanner, and one-tap Nearby Room discovery.
   - **`OfflineGpsRadar.kt` + `GpsRadarHud.kt`:** Offline GNSS `FusedLocationProviderClient` + `TYPE_ROTATION_VECTOR` compass azimuth, exact **Haversine distance (m)** and **relative bearing (`-180°..+180°`)**, BGMI-style **Top HUD Compass Bar**, and **Corner UAV Sweep Radar** with shrinking BR Safe Zone circle. Cleanly degrades to Compass-Only / Indoor Virtual mode when GPS is off or unavailable.
   - Unit tests (`LanAndQrProtocolTest.kt`, `OfflineGpsRadarMathTest.kt`).
+- [x] **Phase 7 — Custom HUD Editor & Complete BGMI/Free Fire Settings UI**
+  - **`HudLayout.kt` + `HudAnchorModifier.kt` (`HudAnchorBox`):** `@Serializable` schema for all 13 customizable HUD elements (**Fire Left, Fire Right, Scope/ADS, Reload, Weapon Slots 1–3, Medkit Wheel, Revive/Recall, Top Compass, Corner UAV Radar, Kill Feed, HP/Armor Bar**) with bounds clamping (`[0.05..0.95]` pos, `50%–180%` scale, `20%–100%` opacity), 3 saveable presets (**2-FINGER, 3-FINGER CLAW, 4-FINGER CLAW**), and a shared `Layout`-based `HudAnchorBox` ensuring exact per-element hit-testing bounds.
+  - **`CustomHudEditorScreen.kt`:** Fullscreen interactive editor over a tactical grid with drag-to-move, Scale/Opacity sliders, collapsible inspector card, 3 preset chips, Undo stack, Reset to Default, and DataStore Save. Dynamically applied live inside `ArmaxHomeScreen.kt`.
+  - **`SettingsScreen.kt` (6 Tabs):**
+    - **Graphics & Performance:** Low / Balanced / HD presets, 30 / 60 FPS cap, Camera 480p / 720p, Renderer (`Auto / 3D Filament GLB / 2.5D Fast Sprite`), **Thermal / Eco Guard**, and Operator Profile (callsign + team preference).
+    - **Controls & Sensitivity:** Gyroscope (`OFF / SCOPE ON / ALWAYS ON`), Auto-Fire, Aim Assist + Radius slider, Camera / ADS / 4x / 8x / Gyro sensitivities, and **Open HUD Editor** launcher.
+    - **AR & GPS:** ARCore (`AUTO / FORCE OFF`) with live hardware badge via `RuntimeCapabilityProbe`, GPS Radar (`ON / OFF / COMPASS ONLY`), Team HSV Friendly-Fire Tolerance slider, Debug AI Hitbox Skeleton toggle.
+    - **Audio:** Master, SFX, BGM, and UI sliders + **Open Custom Audio Studio** link.
+    - **Haptics:** Master toggle + `OFF / LIGHT / MEDIUM / HEAVY` chip selectors for Gunfire, Hit Confirm, Headshot, Damage Taken, and Explosions with live preview taps (`HapticsEngine.previewLevel`).
+    - **About:** Armax emblem, version (`0.7.0-phase7`), **"Created by promyth 74"**, and open-source attributions.
+  - **`ThermalEcoGuard.kt`:** Wired into `ArCameraEngine.kt` using `PowerManager.OnThermalStatusChangedListener` (API 29+) to auto-throttle MediaPipe pose inference (`15 / 8 / 4 FPS`) when heating up.
+  - Unit tests (`HudLayoutTest.kt`, `ThermalEcoGuardTest.kt`, extended `SettingsValidationTest.kt`).
 
 ## 7. Planned Next Phases
 
-- [ ] **Phase 7:** Interactive HUD Layout Editor, procedural offline SFX audio engine, and final polish/release checks.
+- [ ] **Phase 8 (Optional Polish):** Procedural offline SFX audio engine, LAN in-match state binding polish, and release signing checklist.

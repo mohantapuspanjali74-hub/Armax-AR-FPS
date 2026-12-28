@@ -58,6 +58,7 @@ import com.promyth74.armax.ar.TrackingMode
 import com.promyth74.armax.arsenal.WeaponRegistry
 import com.promyth74.armax.core.camera.CameraPermissions
 import com.promyth74.armax.core.theme.TacticalAmber
+import com.promyth74.armax.core.theme.TacticalBlueTeam
 import com.promyth74.armax.core.theme.TacticalCrimson
 import com.promyth74.armax.core.theme.TacticalCyan
 import com.promyth74.armax.core.theme.TacticalGreen
@@ -69,15 +70,27 @@ import com.promyth74.armax.core.ui.TacticalActionButton
 import com.promyth74.armax.core.ui.TacticalBevelCard
 import com.promyth74.armax.core.ui.TacticalStatusPill
 import com.promyth74.armax.data.ArmaxSettings
+import com.promyth74.armax.data.GameMode
+import com.promyth74.armax.game.CustomMatchRule
+import com.promyth74.armax.game.EnemyKind
+import com.promyth74.armax.game.LootType
+import com.promyth74.armax.game.MatchEngine
+import com.promyth74.armax.game.PlayerLifeState
+import com.promyth74.armax.game.SurvivalSystem
 import com.promyth74.armax.haptics.HapticsEngine
 import com.promyth74.armax.render.ActiveRenderBackend
 import com.promyth74.armax.render.EnemyRenderEntity
 import com.promyth74.armax.render.HybridWeaponOverlay
 import com.promyth74.armax.render.WeaponAnimState
 import com.promyth74.armax.ui.arena.CombatOverlayCanvas
+import com.promyth74.armax.ui.arena.DbnoAndRecallBanner
 import com.promyth74.armax.ui.arena.FloatingDamage
+import com.promyth74.armax.ui.arena.HealingWheelBar
 import com.promyth74.armax.ui.arena.HitboxSkeletonOverlay
+import com.promyth74.armax.ui.arena.LootPickupBanner
+import com.promyth74.armax.ui.arena.MatchSummaryScreen
 import com.promyth74.armax.ui.arena.RpgProjectileVfx
+import com.promyth74.armax.ui.arena.SurvivalScreenVfx
 import com.promyth74.armax.vision.OfflinePoseHitDetector
 import com.promyth74.armax.vision.PoseDelegateMode
 import com.promyth74.armax.vision.ShotHitResult
@@ -97,14 +110,39 @@ fun ArmaxHomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
+    val rule = remember(settings.customMatchRule) {
+        runCatching { CustomMatchRule.valueOf(settings.customMatchRule) }
+            .getOrDefault(CustomMatchRule.STANDARD)
+    }
+
+    val effectiveWeaponId = remember(rule, settings.selectedWeaponId) {
+        MatchEngine.enforcedWeaponForRule(rule, settings.selectedWeaponId)
+    }
+    val weapon = remember(effectiveWeaponId) { WeaponRegistry.weaponById(effectiveWeaponId) }
+    val skin = remember(settings.selectedSkinId) { WeaponRegistry.skinById(settings.selectedSkinId) }
+
     var refreshTick by remember { mutableIntStateOf(0) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var viewportW by remember { mutableFloatStateOf(0f) }
     var viewportH by remember { mutableFloatStateOf(0f) }
     var activeBackend by remember { mutableStateOf(ActiveRenderBackend.FALLBACK_25D) }
 
-    val weapon = remember(settings.selectedWeaponId) { WeaponRegistry.weaponById(settings.selectedWeaponId) }
-    val skin = remember(settings.selectedSkinId) { WeaponRegistry.skinById(settings.selectedSkinId) }
+    // Full Phase 5 MatchEngine state
+    var matchState by remember(settings.selectedGameMode, rule, settings.callsign, settings.teamPreference) {
+        mutableStateOf(
+            MatchEngine.startMatch(
+                mode = settings.selectedGameMode,
+                customRule = rule,
+                playerCallsign = settings.callsign,
+                playerTeam = settings.teamPreference,
+                gpsEnabled = settings.gpsEnabled,
+            ),
+        )
+    }
+
+    var holdingRevive by remember { mutableStateOf(false) }
+    val blueZoneAcc = remember { FloatArray(1) }
+    val regenAcc = remember { FloatArray(1) }
 
     // Combat animation & weapon states
     var ammo by remember(weapon.id) { mutableIntStateOf(weapon.magazineSize) }
@@ -120,17 +158,6 @@ fun ArmaxHomeScreen(
     var rpgVfx by remember { mutableStateOf<RpgProjectileVfx?>(null) }
     var floatingDamages by remember { mutableStateOf<List<FloatingDamage>>(emptyList()) }
     var damageCounter by remember { mutableLongStateOf(0L) }
-    var playerHp by remember { mutableIntStateOf(100) }
-
-    // Demo Solo AR enemies (Drone + Zombie) so player immediately sees 2.5D/3D targets
-    var soloEnemies by remember {
-        mutableStateOf(
-            listOf(
-                EnemyRenderEntity("drone_1", isDrone = true, normX = 0.28f, normY = 0.36f, scale = 0.92f, hpFraction = 1f),
-                EnemyRenderEntity("zombie_1", isDrone = false, normX = 0.72f, normY = 0.50f, scale = 0.96f, hpFraction = 1f),
-            ),
-        )
-    }
 
     val capabilities = remember(context, refreshTick) {
         RuntimeCapabilityProbe.inspect(context)
@@ -155,20 +182,23 @@ fun ArmaxHomeScreen(
         )
     }
 
-    // Smooth 60Hz animation tick for sway, recoil decay, muzzle flash, damage numbers & RPG flight
-    LaunchedEffect(Unit) {
-        val dt = 0.016f
-        while (true) {
+    // 60Hz game loop driving MatchEngine, SurvivalSystem, VFX, and animations
+    LaunchedEffect(matchState.isFinished) {
+        if (matchState.isFinished) return@LaunchedEffect
+        val dt = 0.032f
+        while (!matchState.isFinished) {
             swayTimeSec += dt
             if (recoilKick > 0f) recoilKick = (recoilKick - dt * 5.2f).coerceAtLeast(0f)
             if (muzzleFlashAlpha > 0f) muzzleFlashAlpha = (muzzleFlashAlpha - dt * 11f).coerceAtLeast(0f)
             if (hitMarkerAlpha > 0f) hitMarkerAlpha = (hitMarkerAlpha - dt * 3.4f).coerceAtLeast(0f)
             if (screenShake > 0f) screenShake = (screenShake - dt * 4.5f).coerceAtLeast(0f)
+
             if (floatingDamages.isNotEmpty()) {
                 floatingDamages = floatingDamages
                     .map { it.copy(age = it.age + dt * 1.15f) }
                     .filter { it.age < 1f }
             }
+
             rpgVfx?.let { vfx ->
                 rpgVfx = if (vfx.blastAge < 0f) {
                     val nextP = vfx.progress + dt * 2.2f
@@ -184,24 +214,41 @@ fun ArmaxHomeScreen(
                     if (nextB >= 1f) null else vfx.copy(blastAge = nextB)
                 }
             }
-            delay(16L)
+
+            var updated = MatchEngine.tick(
+                state = matchState,
+                dtSec = dt,
+                playerTeam = settings.teamPreference,
+                blueZoneAccumulator = blueZoneAcc,
+                regenAccumulator = regenAcc,
+            )
+            if (holdingRevive) {
+                updated = updated.copy(survival = SurvivalSystem.advanceRevive(updated.survival, dt))
+            }
+            if (updated.pendingDamageToPlayer > 0) {
+                haptics.playDamageTaken(settings)
+                screenShake = 0.55f
+            }
+            matchState = updated
+            delay(32L)
         }
     }
 
     // Low-HP heartbeat pulse
-    LaunchedEffect(playerHp, settings.vibrationEnabled) {
-        while (playerHp in 1..25) {
+    LaunchedEffect(matchState.survival.isLowHp, settings.vibrationEnabled) {
+        while (matchState.survival.isLowHp) {
             haptics.playLowHpHeartbeat(settings)
             delay(950L)
         }
     }
 
     fun triggerReload() {
-        if (isReloading || ammo >= weapon.magazineSize) return
+        if (isReloading || ammo >= weapon.magazineSize || matchState.survival.lifeState != PlayerLifeState.ALIVE) return
         isReloading = true
         haptics.playReload(settings)
         scope.launch {
-            val totalMs = (weapon.reloadSeconds * 1000f).toLong().coerceAtLeast(400L)
+            val speedBoost = matchState.survival.speedAndReloadMultiplier
+            val totalMs = ((weapon.reloadSeconds / speedBoost) * 1000f).toLong().coerceAtLeast(350L)
             val steps = 20
             val stepMs = totalMs / steps
             for (i in 1..steps) {
@@ -215,7 +262,7 @@ fun ArmaxHomeScreen(
     }
 
     fun fireShot() {
-        if (isReloading) return
+        if (isReloading || matchState.survival.lifeState != PlayerLifeState.ALIVE) return
         if (ammo <= 0) {
             triggerReload()
             return
@@ -228,6 +275,15 @@ fun ArmaxHomeScreen(
 
         if (weapon.isExplosive) {
             rpgVfx = RpgProjectileVfx(progress = 0f, blastAge = -1f)
+            val closestEnemy = matchState.enemies.minByOrNull { it.distanceNorm }
+            matchState = MatchEngine.registerShot(
+                state = matchState,
+                hitResult = ShotHitResult.BODY,
+                rawBodyDamage = weapon.bodyDamage,
+                rawHeadshotDamage = weapon.headshotDamage,
+                playerTeam = settings.teamPreference,
+                targetEnemyId = closestEnemy?.id,
+            )
             val id = ++damageCounter
             floatingDamages = floatingDamages + FloatingDamage(id, "AOE -${weapon.bodyDamage}", 0.50f, 0.46f, 0f, isHeadshot = true)
             hitMarkerType = ShotHitResult.BODY
@@ -235,41 +291,49 @@ fun ArmaxHomeScreen(
             return
         }
 
-        val hit = hitDetector.evaluateShot(
+        // 1. Check live MediaPipe markerless pose detection first
+        val poseHit = hitDetector.evaluateShot(
             crosshairX = viewportW * 0.5f,
             crosshairY = viewportH * 0.5f,
             spreadRadius = weapon.spreadRadiusPx,
             pellets = weapon.pellets,
         )
 
-        // If no live human pose hit, also check center proximity against AR drone/zombie demo targets
-        val effectiveHit = if (hit != ShotHitResult.NONE) {
-            hit
+        // 2. Check 360-degree orientation-projected Solo Drone/Zombie enemies
+        var hitEnemyId: String? = null
+        val effectiveHit = if (poseHit != ShotHitResult.NONE) {
+            poseHit
         } else {
-            val hitDemo = soloEnemies.firstOrNull { e ->
-                abs(e.normX - 0.5f) < 0.14f && abs(e.normY - 0.5f) < 0.18f
+            val hitEnemy = matchState.enemies.firstOrNull { enemy ->
+                val sx = MatchEngine.projectEnemyScreenX(enemy.worldYawDeg, trackingPose.azimuthDeg)
+                    ?: return@firstOrNull false
+                abs(sx - 0.5f) < 0.14f && abs(enemy.verticalNorm - 0.5f) < 0.22f
             }
-            if (hitDemo != null) {
-                soloEnemies = soloEnemies.map { e ->
-                    if (e.id == hitDemo.id) {
-                        val nextHp = (e.hpFraction - 0.25f)
-                        e.copy(hpFraction = if (nextHp <= 0f) 1f else nextHp)
-                    } else e
-                }
-                ShotHitResult.BODY
+            if (hitEnemy != null) {
+                hitEnemyId = hitEnemy.id
+                if (abs(hitEnemy.verticalNorm - 0.42f) < 0.08f) ShotHitResult.HEAD else ShotHitResult.BODY
             } else {
                 ShotHitResult.NONE
             }
         }
 
+        matchState = MatchEngine.registerShot(
+            state = matchState,
+            hitResult = effectiveHit,
+            rawBodyDamage = if (weapon.pellets > 1) weapon.bodyDamage * weapon.pellets else weapon.bodyDamage,
+            rawHeadshotDamage = weapon.headshotDamage,
+            playerTeam = settings.teamPreference,
+            targetEnemyId = hitEnemyId,
+        )
+
         hitMarkerType = effectiveHit
         if (effectiveHit != ShotHitResult.NONE) {
             hitMarkerAlpha = 1f
-            val dmgText = when (effectiveHit) {
-                ShotHitResult.HEAD -> "HEAD -${weapon.headshotDamage}"
-                ShotHitResult.BODY -> "-${if (weapon.pellets > 1) weapon.bodyDamage * weapon.pellets else weapon.bodyDamage}"
-                ShotHitResult.FRIENDLY -> "BLOCKED"
-                ShotHitResult.NONE -> ""
+            val dmgText = when {
+                effectiveHit == ShotHitResult.FRIENDLY -> "BLOCKED"
+                rule == CustomMatchRule.HEADSHOTS_ONLY && effectiveHit == ShotHitResult.BODY -> "HEAD ONLY"
+                effectiveHit == ShotHitResult.HEAD -> "HEAD -${weapon.headshotDamage}"
+                else -> "-${if (weapon.pellets > 1) weapon.bodyDamage * weapon.pellets else weapon.bodyDamage}"
             }
             val id = ++damageCounter
             floatingDamages = floatingDamages + FloatingDamage(
@@ -284,10 +348,28 @@ fun ArmaxHomeScreen(
             when (effectiveHit) {
                 ShotHitResult.HEAD -> haptics.playHeadshot(settings)
                 ShotHitResult.BODY -> haptics.playHitMarker(settings)
-                ShotHitResult.FRIENDLY -> Unit
-                ShotHitResult.NONE -> Unit
+                else -> Unit
             }
         }
+    }
+
+    // Project 360-degree Solo enemies into screen space based on live 3DoF/6DoF azimuth
+    val projectedEnemies = remember(matchState.enemies, trackingPose.azimuthDeg) {
+        matchState.enemies.mapNotNull { enemy ->
+            val sx = MatchEngine.projectEnemyScreenX(enemy.worldYawDeg, trackingPose.azimuthDeg)
+                ?: return@mapNotNull null
+            EnemyRenderEntity(
+                id = enemy.id,
+                isDrone = enemy.kind == EnemyKind.DRONE,
+                normX = sx,
+                normY = enemy.verticalNorm,
+                scale = enemy.approachScale,
+                hpFraction = enemy.hpFraction,
+            )
+        }
+    }
+    val offscreenAngles = remember(matchState.enemies, trackingPose.azimuthDeg) {
+        MatchEngine.offscreenThreatAngles(matchState.enemies, trackingPose.azimuthDeg)
     }
 
     val previewView = remember(context) {
@@ -336,7 +418,8 @@ fun ArmaxHomeScreen(
 
     val shakeX = sin(swayTimeSec * 58f) * screenShake * 18f
     val shakeY = sin(swayTimeSec * 44f) * screenShake * 14f
-    val lowHpPulse = if (playerHp <= 25) (0.5f + 0.5f * sin(swayTimeSec * 6.5f)) else 0f
+    val pulsePhase = 0.5f + 0.5f * sin(swayTimeSec * 6.5f)
+    val lowHpPulse = if (matchState.survival.isLowHp) pulsePhase else 0f
 
     ArmaxScaffold(
         modifier = Modifier
@@ -381,7 +464,7 @@ fun ArmaxHomeScreen(
             }
         }
 
-        // Hybrid 3D Filament / 2.5D Fallback Weapon + Enemies Layer
+        // Hybrid 3D Filament / 2.5D Fallback Weapon + 360° Enemies Layer
         HybridWeaponOverlay(
             weapon = weapon,
             skin = skin,
@@ -392,16 +475,18 @@ fun ArmaxHomeScreen(
                 reloadProgress = reloadProgress,
                 enemyScale = 1f,
             ),
-            enemies = soloEnemies,
+            enemies = projectedEnemies,
             onBackendChanged = { activeBackend = it },
         )
 
-        // Optional AI Hitbox Skeleton Debug Overlay
         if (settings.showAiHitboxSkeleton) {
             HitboxSkeletonOverlay(state = poseState)
         }
 
-        // Esports Combat HUD VFX Overlay
+        // Survival VFX (Blue-Zone vignette, DBNO red pulse, circular heal cast ring)
+        SurvivalScreenVfx(matchState = matchState, pulsePhase = pulsePhase)
+
+        // Combat VFX Overlay (crosshair, hit markers, muzzle flash, RPG, AWM scope, damage, edge arrows)
         CombatOverlayCanvas(
             crosshairSpreadPx = weapon.spreadRadiusPx * 0.35f + recoilKick * 34f,
             hitMarkerType = hitMarkerType,
@@ -412,18 +497,18 @@ fun ArmaxHomeScreen(
             gyroTiltY = trackingPose.pitchDeg * if (settings.gyroEnabled) settings.gyroSensitivity else 0f,
             rpgVfx = rpgVfx,
             floatingDamages = floatingDamages,
-            threatAnglesDeg = listOf(-45f, 130f),
+            threatAnglesDeg = offscreenAngles,
             lowHpAlpha = lowHpPulse,
         )
 
-        // Top HUD status bar
+        // Top HUD status & live mode scoreboard
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -445,37 +530,55 @@ fun ArmaxHomeScreen(
                     }
                     Column {
                         Text(
-                            text = weapon.name.uppercase(),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = TacticalInk,
+                            text = "${weapon.name.uppercase()} · HP ${matchState.survival.hp}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (matchState.survival.isLowHp) TacticalCrimson else TacticalInk,
                         )
                         Text(
-                            text = "HP $playerHp · ${engineStats.previewLabel} · ${activeBackend.label}",
+                            text = "${matchState.mode.title.uppercase()} · ${rule.label} · ${activeBackend.label}",
                             style = MaterialTheme.typography.labelSmall,
                             color = TacticalMuted,
                         )
                     }
                 }
                 TacticalStatusPill(
-                    text = if (scopeZoom > 0) "${scopeZoom}X SCOPE" else "POSE ${poseState.activeDelegate.label}",
-                    accentColor = when {
-                        scopeZoom > 0 -> TacticalAmber
-                        poseState.activeDelegate == PoseDelegateMode.GPU -> TacticalGreen
-                        poseState.activeDelegate == PoseDelegateMode.CPU -> TacticalAmber
-                        else -> TacticalCrimson
-                    },
+                    text = if (scopeZoom > 0) "${scopeZoom}X" else "K:${matchState.kills} HS:${matchState.headshots}",
+                    accentColor = if (scopeZoom > 0) TacticalAmber else TacticalCyan,
                 )
             }
 
+            // Mode-specific live HUD pills
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (matchState.mode) {
+                    GameMode.SOLO -> {
+                        TacticalStatusPill("WAVE ${matchState.wave}", TacticalAmber)
+                        TacticalStatusPill("${matchState.enemies.size} HOSTILES", TacticalCrimson)
+                    }
+                    GameMode.BR -> {
+                        TacticalStatusPill("ALIVE ${matchState.aliveCount}", TacticalAmber)
+                        TacticalStatusPill(
+                            "ZONE P${matchState.safeZone.phase} · ${matchState.safeZone.radiusMeters.toInt()}m",
+                            if (matchState.safeZone.isOutsideSafeZone) TacticalCrimson else TacticalBlueTeam,
+                        )
+                    }
+                    GameMode.TDM -> {
+                        TacticalStatusPill("RED ${matchState.redScore}", TacticalCrimson)
+                        TacticalStatusPill("BLUE ${matchState.blueScore}", TacticalBlueTeam)
+                    }
+                    GameMode.FFA -> {
+                        val timeLeft = (matchState.timeLimitSec - matchState.elapsedSec).toInt().coerceAtLeast(0)
+                        TacticalStatusPill("TARGET ${matchState.kills}/${matchState.killLimit}", TacticalAmber)
+                        TacticalStatusPill("${timeLeft}s", TacticalCyan)
+                    }
+                }
                 TacticalStatusPill(
                     text = trackingPose.mode.label,
                     accentColor = if (trackingPose.mode == TrackingMode.ARCORE_6DOF) TacticalGreen else TacticalCyan,
                 )
-                TacticalStatusPill(
-                    text = "AI ${engineStats.analysisFps.toInt()} FPS · ${poseState.targets.size} TGT",
-                    accentColor = TacticalCyan,
-                )
+            }
+
+            matchState.lastBannerMessage?.let { msg ->
+                TacticalStatusPill(text = msg, accentColor = TacticalAmber)
             }
 
             if (capabilities.gpsStatus == GpsStatus.PERMISSION_NOT_GRANTED) {
@@ -497,95 +600,167 @@ fun ArmaxHomeScreen(
             }
         }
 
-        // Bottom Combat HUD Controls
-        TacticalBevelCard(
+        // Bottom Combat HUD, Healing Wheel, Loot Banner, DBNO/Recall Banner
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(12.dp),
-            accentColor = TacticalCyan,
-            highlighted = true,
-            cutPx = 16f,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            matchState.availableLoot?.let { loot ->
+                LootPickupBanner(
+                    loot = loot,
+                    onCollect = {
+                        val (nextState, picked) = MatchEngine.collectLoot(matchState)
+                        matchState = nextState
+                        if (picked == LootType.AWM) onSelectWeapon?.invoke("awm")
+                        if (picked == LootType.RPG7) onSelectWeapon?.invoke("rpg7")
+                        if (picked == LootType.AMMO) ammo = weapon.magazineSize
+                    },
+                )
+            }
+
+            DbnoAndRecallBanner(
+                survival = matchState.survival,
+                onHoldReviveTick = { holdingRevive = true },
+                onReleaseRevive = {
+                    holdingRevive = false
+                    matchState = matchState.copy(survival = SurvivalSystem.cancelRevive(matchState.survival))
+                },
+                onUseRecallBeacon = {
+                    matchState = matchState.copy(survival = SurvivalSystem.triggerRecallBeacon(matchState.survival))
+                },
+            )
+
+            // Healing Wheel (Medkit 6s, Bandage 3s, Energy Drink 3.5s)
+            if (matchState.survival.lifeState == PlayerLifeState.ALIVE) {
+                HealingWheelBar(
+                    survival = matchState.survival,
+                    onSelectHeal = { item ->
+                        matchState = matchState.copy(
+                            survival = SurvivalSystem.startHealCast(matchState.survival, item),
+                        )
+                    },
+                    onCancelHeal = {
+                        matchState = matchState.copy(
+                            survival = SurvivalSystem.cancelHealCast(matchState.survival),
+                        )
+                    },
+                )
+            }
+
+            TacticalBevelCard(
+                modifier = Modifier.fillMaxWidth(),
+                accentColor = TacticalCyan,
+                highlighted = true,
+                cutPx = 16f,
             ) {
-                // Quick weapon switcher (all 7 weapons)
-                if (onSelectWeapon != null) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(WeaponRegistry.WEAPONS, key = { it.id }) { w ->
-                            TacticalStatusPill(
-                                text = w.name.uppercase(),
-                                accentColor = if (w.id == weapon.id) TacticalAmber else TacticalMuted,
-                                modifier = Modifier.clickable { onSelectWeapon(w.id) },
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onSelectWeapon != null && rule != CustomMatchRule.AWM_ONLY && rule != CustomMatchRule.RPG_CHAOS) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(WeaponRegistry.WEAPONS, key = { it.id }) { w ->
+                                TacticalStatusPill(
+                                    text = w.name.uppercase(),
+                                    accentColor = if (w.id == weapon.id) TacticalAmber else TacticalMuted,
+                                    modifier = Modifier.clickable { onSelectWeapon(w.id) },
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (isReloading) {
+                                "RELOADING ${(reloadProgress * 100).toInt()}%"
+                            } else {
+                                "AMMO $ammo / ${weapon.magazineSize}"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (ammo == 0) TacticalCrimson else TacticalAmber,
+                        )
+                        Text(
+                            text = "BOOST ${matchState.survival.boost.toInt()}% · POSE ${poseState.activeDelegate.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TacticalMuted,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TacticalActionButton(
+                            label = "FIRE",
+                            onClick = { fireShot() },
+                            icon = Icons.Rounded.GpsFixed,
+                            accentColor = TacticalAmber,
+                            filled = true,
+                            modifier = Modifier.weight(1.4f),
+                        )
+                        TacticalActionButton(
+                            label = "RELOAD",
+                            onClick = { triggerReload() },
+                            icon = Icons.Rounded.Refresh,
+                            accentColor = TacticalCyan,
+                            filled = false,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (weapon.supportsScope) {
+                            TacticalActionButton(
+                                label = when (scopeZoom) {
+                                    0 -> "4X"
+                                    4 -> "8X"
+                                    else -> "HIP"
+                                },
+                                onClick = {
+                                    scopeZoom = when (scopeZoom) {
+                                        0 -> 4
+                                        4 -> 8
+                                        else -> 0
+                                    }
+                                },
+                                icon = Icons.Rounded.CenterFocusStrong,
+                                accentColor = TacticalGreen,
+                                filled = scopeZoom > 0,
+                                modifier = Modifier.weight(0.8f),
                             )
                         }
                     }
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (isReloading) "RELOADING ${(reloadProgress * 100).toInt()}%" else "AMMO $ammo / ${weapon.magazineSize}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (ammo == 0) TacticalCrimson else TacticalAmber,
-                    )
-                    Text(
-                        text = "${weapon.fireMode.label} · ${skin.name.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TacticalMuted,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TacticalActionButton(
-                        label = "FIRE",
-                        onClick = { fireShot() },
-                        icon = Icons.Rounded.GpsFixed,
-                        accentColor = TacticalAmber,
-                        filled = true,
-                        modifier = Modifier.weight(1.4f),
-                    )
-                    TacticalActionButton(
-                        label = "RELOAD",
-                        onClick = { triggerReload() },
-                        icon = Icons.Rounded.Refresh,
-                        accentColor = TacticalCyan,
-                        filled = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (weapon.supportsScope) {
-                        TacticalActionButton(
-                            label = when (scopeZoom) {
-                                0 -> "4X"
-                                4 -> "8X"
-                                else -> "HIP"
-                            },
-                            onClick = {
-                                scopeZoom = when (scopeZoom) {
-                                    0 -> 4
-                                    4 -> 8
-                                    else -> 0
-                                }
-                            },
-                            icon = Icons.Rounded.CenterFocusStrong,
-                            accentColor = TacticalGreen,
-                            filled = scopeZoom > 0,
-                            modifier = Modifier.weight(0.8f),
-                        )
-                    }
-                }
             }
+        }
+
+        // Match Summary overlay (keeps cameraEngine & hitDetector alive for instant Replay)
+        matchState.summary?.let { summary ->
+            MatchSummaryScreen(
+                summary = summary,
+                onReplay = {
+                    blueZoneAcc[0] = 0f
+                    regenAcc[0] = 0f
+                    ammo = weapon.magazineSize
+                    isReloading = false
+                    reloadProgress = 0f
+                    matchState = MatchEngine.startMatch(
+                        mode = settings.selectedGameMode,
+                        customRule = rule,
+                        playerCallsign = settings.callsign,
+                        playerTeam = settings.teamPreference,
+                        gpsEnabled = settings.gpsEnabled,
+                    )
+                },
+                onExitToLobby = { onBack?.invoke() },
+            )
         }
     }
 }

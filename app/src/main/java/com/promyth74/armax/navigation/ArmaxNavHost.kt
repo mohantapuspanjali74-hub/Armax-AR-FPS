@@ -91,6 +91,9 @@ fun ArmaxNavHost() {
                 onSelectMode = { mode ->
                     scope.launch { repository.update { it.copy(selectedGameMode = mode) } }
                 },
+                onSelectRule = { rule ->
+                    scope.launch { repository.update { it.copy(customMatchRule = rule) } }
+                },
                 onPlaySolo = { navController.navigate(ArmaxRoute.SoloArena) },
                 onHostLan = { navController.navigate(ArmaxRoute.HostLan) },
                 onJoinLan = { navController.navigate(ArmaxRoute.JoinLan) },

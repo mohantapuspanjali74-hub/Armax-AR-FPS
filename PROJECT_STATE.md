@@ -3,7 +3,7 @@
 **Game:** Armax — Offline AR FPS LAN Multiplayer Game  
 **Creator:** promyth 74  
 **Package:** `com.promyth74.armax`  
-**Current Phase:** Phase 4 — Arsenal, Hybrid 3D/2.5D Rendering, Combat HUD VFX & Haptics
+**Current Phase:** Phase 5 — Game Modes & BGMI/Free Fire Survival Systems
 
 ---
 
@@ -47,33 +47,28 @@ Armax-AR-FPS/
 │   │   ├── java/com/promyth74/armax/
 │   │   │   ├── ArmaxApplication.kt
 │   │   │   ├── MainActivity.kt               # Dark edge-to-edge host launching ArmaxNavHost
-│   │   │   ├── ar/
-│   │   │   │   ├── ArCameraEngine.kt         # 720p/480p Preview + 480x360 KEEP_ONLY_LATEST ImageAnalysis
-│   │   │   │   ├── ArCoreHelper.kt           # Optional 6DoF ARCore w/ 3DoF Rotation Vector fallback
-│   │   │   │   └── RuntimeCapabilities.kt    # Defensive optional ARCore + GPS runtime probes
-│   │   │   ├── arsenal/
-│   │   │   │   └── WeaponRegistry.kt         # 7 weapons (MP5, UMP45, Deagle, Shotgun, RPG-7, AWM, M416) + skins
-│   │   │   ├── haptics/
-│   │   │   │   └── HapticsEngine.kt          # VibratorManager (API 31+) / Vibrator (API 30) waveforms
-│   │   │   ├── render/
-│   │   │   │   └── HybridRenderer.kt         # Translucent Google Filament 3D + instant 2.5D fallback
-│   │   │   ├── vision/
-│   │   │   │   ├── OfflinePoseHitDetector.kt # Local pose_landmarker_lite.task (GPU→CPU) + evaluateShot
-│   │   │   │   └── TeamColorSampler.kt       # 5x5 torso quad RGB→HSV friendly-fire classifier
-│   │   │   ├── assets/
-│   │   │   │   ├── ModelCatalog.kt           # Workflow A custom override → Workflow B CC0 GLB + fallback
-│   │   │   │   └── ProceduralFallback25D.kt  # Non-crash layered 2.5D definitions (7 guns, drone, zombie)
+│   │   │   ├── ar/ (ArCameraEngine, ArCoreHelper, RuntimeCapabilities)
+│   │   │   ├── arsenal/WeaponRegistry.kt     # 7 weapons (MP5, UMP45, Deagle, Shotgun, RPG-7, AWM, M416) + skins
+│   │   │   ├── game/
+│   │   │   │   ├── MatchEngine.kt            # FFA, TDM Red/Blue, Solo (360° Drones & Zombies), BR (5-phase zone)
+│   │   │   │   └── SurvivalSystem.kt         # Healing Wheel, DBNO 30s, Revive 5s, Recall Beacon
+│   │   │   ├── haptics/HapticsEngine.kt      # VibratorManager (API 31+) / Vibrator (API 30) waveforms
+│   │   │   ├── render/HybridRenderer.kt      # Translucent Google Filament 3D + instant 2.5D fallback
+│   │   │   ├── vision/ (OfflinePoseHitDetector, TeamColorSampler)
+│   │   │   ├── assets/ (ModelCatalog, ProceduralFallback25D)
 │   │   │   ├── data/SettingsRepository.kt    # Jetpack DataStore Preferences persistence
 │   │   │   ├── navigation/ArmaxNavHost.kt    # Type-safe Compose Navigation graph
 │   │   │   └── ui/
-│   │   │       ├── ArmaxHomeScreen.kt        # Live AR combat HUD + HybridRenderer + VFX + Haptics
-│   │   │       ├── Fallback25DRenderer.kt    # Compose Canvas 2.5D fallback renderer
+│   │   │       ├── ArmaxHomeScreen.kt        # Full live AR combat + game modes + survival HUD
+│   │   │       ├── Fallback25DRenderer.kt
 │   │   │       ├── arena/
 │   │   │       │   ├── CombatOverlayCanvas.kt   # Crosshair, hit markers, muzzle flash, RPG, AWM scope, arrows
-│   │   │       │   └── HitboxSkeletonOverlay.kt # Optional "Show AI Hitbox Skeleton" debug overlay
-│   │   │       ├── armory/ArmoryScreen.kt       # Full 7-weapon Armory & Skins + Custom PNG texture import
+│   │   │       │   ├── HitboxSkeletonOverlay.kt # Optional "Show AI Hitbox Skeleton" debug overlay
+│   │   │       │   ├── SurvivalHudOverlay.kt    # Blue-Zone VFX, heal cast ring, Healing Wheel, DBNO/Recall, loot
+│   │   │       │   └── MatchSummaryScreen.kt    # Booyah/Victory summary with Kills, HS, Accuracy, Damage, Replay
+│   │   │       ├── armory/ArmoryScreen.kt
 │   │   │       ├── splash/SplashLoadingScreen.kt
-│   │   │       ├── lobby/ (LobbyScreen, WeaponShowcaseStage, CreditsModal)
+│   │   │       ├── lobby/ (LobbyScreen w/ Custom Rules, WeaponShowcaseStage, CreditsModal)
 │   │   │       ├── settings/SettingsScreen.kt
 │   │   │       ├── studio/CustomAssetsScreen.kt
 │   │   │       └── common/TacticalModulePlaceholder.kt
@@ -82,6 +77,7 @@ Armax-AR-FPS/
 │       ├── arsenal/WeaponRegistryTest.kt
 │       ├── assets/ModelCatalogTest.kt
 │       ├── data/SettingsValidationTest.kt
+│       ├── game/ (MatchEngineTest, SurvivalSystemTest)
 │       └── vision/ (HitDetectorMathTest, TeamColorSamplerTest)
 ├── PROJECT_STATE.md
 └── README.md
@@ -137,14 +133,17 @@ Offline ML & Custom Assets:
 - [x] **Phase 1 — Foundation & CI** (`cb1af57`, CI `#52337675892`)
 - [x] **Phase 2 — Esports Tactical UI, Splash, Lobby & DataStore Persistence** (`668225e`, `0ed4679`, CI `#52340159240`)
 - [x] **Phase 3 — Vision, Markerless Hit Detection & Optional ARCore** (`ba841fd`, CI `#52341870816`)
-- [x] **Phase 4 — Arsenal, Hybrid 3D/2.5D Rendering, Combat HUD VFX & Haptics**
-  - **`WeaponRegistry.kt` + `ArmoryScreen.kt`:** All 7 weapons (**MP5**, **UMP45**, **Desert Eagle**, **Shotgun** 8-pellet spread, **RPG-7** rocket + AoE blast + screen shake, **AWM** bolt-action with **4x/8x scope**, **M416**) plus selectable skins (Standard, Metallic, Neon, Camo, Bloodline, Custom PNG texture).
-  - Pulled & verified `ump45.glb` and `rpg7.glb` CC0 starter models into `app/src/main/assets/models/basic/` (9 total).
-  - **`HybridRenderer.kt`:** Translucent Google Filament `1.56.0` `TextureView` (`ModelViewer`, `BlendMode.TRANSLUCENT`, `skybox = null`) layered over CameraX with Workflow A override → Workflow B starter resolution, idle sway, recoil kick, reload tilt, enemy scaling, and instant **2.5D Canvas/Sprite fallback**.
-  - **`CombatOverlayCanvas.kt`:** Dynamic expanding crosshair, body/headshot/friendly hit markers, muzzle flash glow, RPG-7 rocket projectile + AoE blast shockwave, AWM 4x/8x mil-dot scope vignette + gyro fine-aim, floating damage numbers, directional edge arrows, and low-HP crimson pulse vignette.
-  - **`HapticsEngine.kt`:** `VibratorManager` (Android 12+) / `Vibrator` (Android 11) with distinct `VibrationEffect` waveforms per weapon class, hit marker, headshot, reload, damage taken, RPG explosion, and low-HP heartbeat.
-  - Unit tests (`WeaponRegistryTest.kt`, updated `ModelCatalogTest.kt`).
+- [x] **Phase 4 — Arsenal, Hybrid 3D/2.5D Rendering, Combat HUD VFX & Haptics** (`f02ec60`, CI `#52343125969`)
+- [x] **Phase 5 — Game Modes & BGMI/Free Fire Survival Systems**
+  - **`MatchEngine.kt`:** All 4 core modes + Host custom rules (**Standard**, **Headshots Only**, **AWM Only**, **RPG Chaos**):
+    - **FFA:** Kill/time limit, live sorted leaderboard, respawn countdown.
+    - **TDM (Red vs Blue):** Team scoreboard, HSV torso friendly-fire blocker, squad spawn timer.
+    - **Solo (Drones & Zombies):** Escalating 360° orientation-projected waves (3DoF Rotation Vector or 6DoF ARCore), strafing drones with telegraphed lasers, approaching zombies with smooth 2.5D/3D depth scaling, melee attacks, and off-screen directional edge arrows.
+    - **Battle Royale:** 5-phase shrinking Safe Zone (GPS distance outdoors or timed virtual zone indoors), blue-zone distortion + tick damage, virtual loot/airdrop pickups (`AWM`, `RPG-7`, `Medkit`, `Bandage`, `Energy Drink`, `Ammo`, `Recall Beacon`), Alive counter, and **Booyah! #1** victory screen.
+  - **`SurvivalSystem.kt` + `SurvivalHudOverlay.kt`:** Healing Wheel (**Medkit** 6s → 100%, **Bandage** 3s → +25 up to 75%, **Energy Drink** 3.5s → passive HP regen + 1.2x speed/reload boost) with circular cast ring around crosshair (auto-canceled on fire), **DBNO** 30s bleed-out (red pulse + SOS beacon), **5s Hold Revive**, and **Recall Beacon** respawn timer.
+  - **`MatchSummaryScreen.kt`:** Kills, Headshots, Accuracy (%), Damage, mode standings, **Play Again**, and **Return to Lobby**.
+  - Unit tests (`SurvivalSystemTest.kt`, `MatchEngineTest.kt`).
 
 ## 7. Planned Next Phases
 
-- [ ] **Phase 5:** Offline LAN multiplayer (Host QR code generation, Join QR scanning, UDP/mDNS discovery, authoritative host match sync) & full combat wave loop / HUD editor.
+- [ ] **Phase 6:** Offline LAN multiplayer (Host QR code generation, Join QR scanning, UDP/mDNS discovery, authoritative host match sync) & interactive HUD layout editor.

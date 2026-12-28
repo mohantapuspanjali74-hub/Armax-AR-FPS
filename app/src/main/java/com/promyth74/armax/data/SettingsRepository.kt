@@ -86,6 +86,7 @@ data class ArmaxSettings(
     val selectedWeaponId: String = "m416",
     val selectedSkinId: String = "standard",
     val selectedGameMode: GameMode = GameMode.SOLO,
+    val customMatchRule: String = "STANDARD",
     val lowResPreview480p: Boolean = false,
     val showAiHitboxSkeleton: Boolean = false,
 )
@@ -144,6 +145,7 @@ class SettingsRepository(private val context: Context) {
         val SELECTED_WEAPON_ID = stringPreferencesKey("selected_weapon_id")
         val SELECTED_SKIN_ID = stringPreferencesKey("selected_skin_id")
         val SELECTED_GAME_MODE = stringPreferencesKey("selected_game_mode")
+        val CUSTOM_MATCH_RULE = stringPreferencesKey("custom_match_rule")
         val LOW_RES_PREVIEW_480P = booleanPreferencesKey("low_res_preview_480p")
         val SHOW_AI_HITBOX_SKELETON = booleanPreferencesKey("show_ai_hitbox_skeleton")
     }
@@ -184,6 +186,7 @@ class SettingsRepository(private val context: Context) {
                 selectedWeaponId = prefs[Keys.SELECTED_WEAPON_ID] ?: "m416",
                 selectedSkinId = prefs[Keys.SELECTED_SKIN_ID] ?: "standard",
                 selectedGameMode = GameMode.fromId(prefs[Keys.SELECTED_GAME_MODE] ?: GameMode.SOLO.id),
+                customMatchRule = prefs[Keys.CUSTOM_MATCH_RULE] ?: "STANDARD",
                 lowResPreview480p = prefs[Keys.LOW_RES_PREVIEW_480P] ?: false,
                 showAiHitboxSkeleton = prefs[Keys.SHOW_AI_HITBOX_SKELETON] ?: false,
             )
@@ -218,6 +221,7 @@ class SettingsRepository(private val context: Context) {
                 selectedWeaponId = prefs[Keys.SELECTED_WEAPON_ID] ?: "m416",
                 selectedSkinId = prefs[Keys.SELECTED_SKIN_ID] ?: "standard",
                 selectedGameMode = GameMode.fromId(prefs[Keys.SELECTED_GAME_MODE] ?: GameMode.SOLO.id),
+                customMatchRule = prefs[Keys.CUSTOM_MATCH_RULE] ?: "STANDARD",
                 lowResPreview480p = prefs[Keys.LOW_RES_PREVIEW_480P] ?: false,
                 showAiHitboxSkeleton = prefs[Keys.SHOW_AI_HITBOX_SKELETON] ?: false,
             )
@@ -248,6 +252,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SELECTED_WEAPON_ID] = updated.selectedWeaponId
             prefs[Keys.SELECTED_SKIN_ID] = updated.selectedSkinId
             prefs[Keys.SELECTED_GAME_MODE] = updated.selectedGameMode.id
+            prefs[Keys.CUSTOM_MATCH_RULE] = updated.customMatchRule
             prefs[Keys.LOW_RES_PREVIEW_480P] = updated.lowResPreview480p
             prefs[Keys.SHOW_AI_HITBOX_SKELETON] = updated.showAiHitboxSkeleton
         }

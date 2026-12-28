@@ -2,6 +2,8 @@ package com.promyth74.armax.ui.lobby
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +76,7 @@ fun LobbyScreen(
     settings: ArmaxSettings,
     onSelectWeapon: (String) -> Unit,
     onSelectMode: (GameMode) -> Unit,
+    onSelectRule: (String) -> Unit = {},
     onPlaySolo: () -> Unit,
     onHostLan: () -> Unit,
     onJoinLan: () -> Unit,
@@ -285,9 +288,26 @@ fun LobbyScreen(
                 }
             }
 
+            // Custom Match Rules (Host / Solo modifiers)
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(
+                    items = com.promyth74.armax.game.CustomMatchRule.entries,
+                    key = { it.name },
+                ) { rule ->
+                    val selected = settings.customMatchRule == rule.name
+                    TacticalStatusPill(
+                        text = rule.label,
+                        accentColor = if (selected) TacticalAmber else TacticalMuted,
+                        modifier = Modifier.clickable { onSelectRule(rule.name) },
+                    )
+                }
+            }
+
             // Primary deploy buttons (Play Solo, Host LAN QR, Join LAN Scan QR)
             TacticalActionButton(
-                label = "PLAY SOLO",
+                label = "PLAY ${settings.selectedGameMode.title.uppercase()}",
                 onClick = onPlaySolo,
                 icon = Icons.Rounded.PlayArrow,
                 accentColor = TacticalAmber,

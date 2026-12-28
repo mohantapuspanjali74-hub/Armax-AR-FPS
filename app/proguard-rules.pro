@@ -4,3 +4,6 @@
 
 # Preserve MediaPipe JNI bindings
 -keep class com.google.mediapipe.** { *; }
+
+# Preserve Google Filament JNI & gltfio bindings
+-keep class com.google.android.filament.** { *; }

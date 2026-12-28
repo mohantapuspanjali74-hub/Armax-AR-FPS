@@ -17,7 +17,7 @@ import com.promyth74.armax.core.theme.TacticalGreen
 import com.promyth74.armax.data.ArmaxSettings
 import com.promyth74.armax.data.SettingsRepository
 import com.promyth74.armax.ui.ArmaxHomeScreen
-import com.promyth74.armax.ui.common.ArmoryScreen
+import com.promyth74.armax.ui.armory.ArmoryScreen
 import com.promyth74.armax.ui.common.TacticalModulePlaceholder
 import com.promyth74.armax.ui.lobby.LobbyScreen
 import com.promyth74.armax.ui.settings.SettingsScreen
@@ -104,6 +104,9 @@ fun ArmaxNavHost() {
         composable<ArmaxRoute.SoloArena> {
             ArmaxHomeScreen(
                 settings = settings,
+                onSelectWeapon = { weaponId ->
+                    scope.launch { repository.update { it.copy(selectedWeaponId = weaponId) } }
+                },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -111,7 +114,7 @@ fun ArmaxNavHost() {
         composable<ArmaxRoute.HostLan> {
             TacticalModulePlaceholder(
                 title = "HOST LAN (QR)",
-                phaseLabel = "PHASE 4 MODULE",
+                phaseLabel = "PHASE 5 MODULE",
                 description = "Creates an offline Wi-Fi / Hotspot lobby and displays a scannable QR code with local IP, port, and match rules.",
                 accent = TacticalCyan,
                 onBack = { navController.popBackStack() },
@@ -121,7 +124,7 @@ fun ArmaxNavHost() {
         composable<ArmaxRoute.JoinLan> {
             TacticalModulePlaceholder(
                 title = "JOIN LAN (SCAN QR)",
-                phaseLabel = "PHASE 4 MODULE",
+                phaseLabel = "PHASE 5 MODULE",
                 description = "Scans a host QR code or listens via local UDP/mDNS discovery to join an offline LAN match with zero internet.",
                 accent = TacticalGreen,
                 onBack = { navController.popBackStack() },
@@ -129,7 +132,17 @@ fun ArmaxNavHost() {
         }
 
         composable<ArmaxRoute.Armory> {
-            ArmoryScreen(onBack = { navController.popBackStack() })
+            ArmoryScreen(
+                selectedWeaponId = settings.selectedWeaponId,
+                selectedSkinId = settings.selectedSkinId,
+                onSelectWeapon = { weaponId ->
+                    scope.launch { repository.update { it.copy(selectedWeaponId = weaponId) } }
+                },
+                onSelectSkin = { skinId ->
+                    scope.launch { repository.update { it.copy(selectedSkinId = skinId) } }
+                },
+                onBack = { navController.popBackStack() },
+            )
         }
 
         composable<ArmaxRoute.CustomAssets> {

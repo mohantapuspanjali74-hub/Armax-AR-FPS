@@ -82,6 +82,11 @@ dependencies {
     // Strictly optional at runtime (manifest meta-data value="optional").
     implementation(libs.google.ar.core)
 
+    // Google Filament 3D GLB rendering (paired with instant 2.5D Canvas fallback)
+    implementation(libs.filament.android)
+    implementation(libs.filament.gltfio)
+    implementation(libs.filament.utils)
+
     // Offline pose landmark inference using app/src/main/assets/models/pose_landmarker_lite.task
     implementation(libs.mediapipe.tasks.vision)
 

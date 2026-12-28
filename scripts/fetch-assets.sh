@@ -48,12 +48,14 @@ download_glb() {
 
 # Workflow B CC0 Starter Models (Kenney & Quaternius via Touhid-HZ/shooter-asset-library)
 FAILED=0
-download_glb "pistol.glb"  "assets/weapons/q-guns50-pistol-1.glb"            || FAILED=1
-download_glb "rifle.glb"   "assets/weapons/q-guns50-assaultrifle-1.glb"      || FAILED=1
-download_glb "shotgun.glb" "assets/weapons/q-guns50-shotgun-1.glb"           || FAILED=1
-download_glb "smg.glb"     "assets/weapons/q-guns50-submachinegun-1.glb"     || FAILED=1
-download_glb "sniper.glb"  "assets/weapons/q-guns50-sniperrifle-1.glb"       || FAILED=1
-download_glb "drone.glb"   "assets/sci-fi/q-scifi-ess-enemy-eyedrone.glb"    || FAILED=1
+download_glb "pistol.glb"  "assets/weapons/q-guns50-pistol-1.glb"              || FAILED=1
+download_glb "rifle.glb"   "assets/weapons/q-guns50-assaultrifle-1.glb"        || FAILED=1
+download_glb "shotgun.glb" "assets/weapons/q-guns50-shotgun-1.glb"             || FAILED=1
+download_glb "smg.glb"     "assets/weapons/q-guns50-submachinegun-1.glb"       || FAILED=1
+download_glb "ump45.glb"   "assets/weapons/q-guns50-submachinegun-2.glb"       || FAILED=1
+download_glb "sniper.glb"  "assets/weapons/q-guns50-sniperrifle-1.glb"         || FAILED=1
+download_glb "rpg7.glb"    "assets/weapons/k-weapon-rocketlaunchermodern.glb"  || FAILED=1
+download_glb "drone.glb"   "assets/sci-fi/q-scifi-ess-enemy-eyedrone.glb"      || FAILED=1
 download_glb "zombie.glb"  "assets/buildings/k-graveyard-character-zombie.glb" || FAILED=1
 
 if [[ "${INCLUDE_POSE}" == "true" ]]; then

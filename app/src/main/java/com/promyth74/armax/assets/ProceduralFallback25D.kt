@@ -35,18 +35,18 @@ object ProceduralFallbacks {
 
     val PISTOL = ProceduralFallback25D(
         id = "pistol",
-        displayName = "Pistol",
+        displayName = "Desert Eagle",
         category = ModelCategory.WEAPON,
-        accentHex = 0xFF28E0C4,
+        accentHex = 0xFFFFB300,
         layers = listOf(
             PolyLayer25D(
-                points = listOf(NormPoint(0.22f, 0.34f), NormPoint(0.80f, 0.34f), NormPoint(0.80f, 0.48f), NormPoint(0.22f, 0.48f)),
-                fillHex = 0xFF51606E,
-                depthFillHex = 0xFF263038,
+                points = listOf(NormPoint(0.20f, 0.32f), NormPoint(0.84f, 0.32f), NormPoint(0.84f, 0.47f), NormPoint(0.20f, 0.47f)),
+                fillHex = 0xFF6B7885,
+                depthFillHex = 0xFF2B3540,
             ),
             PolyLayer25D(
-                points = listOf(NormPoint(0.24f, 0.48f), NormPoint(0.42f, 0.48f), NormPoint(0.36f, 0.80f), NormPoint(0.18f, 0.78f)),
-                fillHex = 0xFF2D3842,
+                points = listOf(NormPoint(0.23f, 0.47f), NormPoint(0.41f, 0.47f), NormPoint(0.35f, 0.80f), NormPoint(0.18f, 0.78f)),
+                fillHex = 0xFF2F3A45,
                 depthFillHex = 0xFF171E24,
             ),
         ),
@@ -54,9 +54,9 @@ object ProceduralFallbacks {
 
     val RIFLE = ProceduralFallback25D(
         id = "rifle",
-        displayName = "Assault Rifle",
+        displayName = "M416",
         category = ModelCategory.WEAPON,
-        accentHex = 0xFF28E0C4,
+        accentHex = 0xFF00E5FF,
         layers = listOf(
             PolyLayer25D(
                 points = listOf(NormPoint(0.08f, 0.40f), NormPoint(0.92f, 0.40f), NormPoint(0.92f, 0.49f), NormPoint(0.08f, 0.52f)),
@@ -73,6 +73,12 @@ object ProceduralFallbacks {
                 fillHex = 0xFF33404C,
                 depthFillHex = 0xFF1A2229,
             ),
+            // Optic rail
+            PolyLayer25D(
+                points = listOf(NormPoint(0.36f, 0.31f), NormPoint(0.56f, 0.31f), NormPoint(0.56f, 0.40f), NormPoint(0.36f, 0.40f)),
+                fillHex = 0xFF222B33,
+                depthFillHex = 0xFF11161C,
+            ),
         ),
     )
 
@@ -80,7 +86,7 @@ object ProceduralFallbacks {
         id = "shotgun",
         displayName = "Shotgun",
         category = ModelCategory.WEAPON,
-        accentHex = 0xFFFFB020,
+        accentHex = 0xFFFFB300,
         layers = listOf(
             PolyLayer25D(
                 points = listOf(NormPoint(0.10f, 0.40f), NormPoint(0.90f, 0.38f), NormPoint(0.90f, 0.48f), NormPoint(0.10f, 0.52f)),
@@ -102,9 +108,9 @@ object ProceduralFallbacks {
 
     val SMG = ProceduralFallback25D(
         id = "smg",
-        displayName = "SMG",
+        displayName = "MP5",
         category = ModelCategory.WEAPON,
-        accentHex = 0xFF28E0C4,
+        accentHex = 0xFF00E5FF,
         layers = listOf(
             PolyLayer25D(
                 points = listOf(NormPoint(0.18f, 0.36f), NormPoint(0.84f, 0.36f), NormPoint(0.84f, 0.50f), NormPoint(0.18f, 0.50f)),
@@ -124,26 +130,88 @@ object ProceduralFallbacks {
         ),
     )
 
+    val UMP45 = ProceduralFallback25D(
+        id = "ump45",
+        displayName = "UMP45",
+        category = ModelCategory.WEAPON,
+        accentHex = 0xFF00E5FF,
+        layers = listOf(
+            PolyLayer25D(
+                points = listOf(NormPoint(0.12f, 0.35f), NormPoint(0.80f, 0.35f), NormPoint(0.80f, 0.51f), NormPoint(0.12f, 0.51f)),
+                fillHex = 0xFF42515E,
+                depthFillHex = 0xFF1C242B,
+            ),
+            PolyLayer25D(
+                points = listOf(NormPoint(0.46f, 0.51f), NormPoint(0.54f, 0.51f), NormPoint(0.54f, 0.80f), NormPoint(0.46f, 0.80f)),
+                fillHex = 0xFF25303A,
+                depthFillHex = 0xFF12181E,
+            ),
+            PolyLayer25D(
+                points = listOf(NormPoint(0.80f, 0.40f), NormPoint(0.92f, 0.40f), NormPoint(0.92f, 0.47f), NormPoint(0.80f, 0.47f)),
+                fillHex = 0xFF2E3A46,
+                depthFillHex = 0xFF171E25,
+            ),
+            PolyLayer25D(
+                points = listOf(NormPoint(0.06f, 0.37f), NormPoint(0.18f, 0.37f), NormPoint(0.18f, 0.62f), NormPoint(0.06f, 0.59f)),
+                fillHex = 0xFF33404D,
+                depthFillHex = 0xFF192027,
+            ),
+        ),
+    )
+
     val SNIPER = ProceduralFallback25D(
         id = "sniper",
-        displayName = "Sniper Rifle",
+        displayName = "AWM",
         category = ModelCategory.WEAPON,
-        accentHex = 0xFFFFB020,
+        accentHex = 0xFF00E676,
         layers = listOf(
             PolyLayer25D(
                 points = listOf(NormPoint(0.04f, 0.44f), NormPoint(0.96f, 0.43f), NormPoint(0.96f, 0.49f), NormPoint(0.04f, 0.52f)),
-                fillHex = 0xFF45545E,
-                depthFillHex = 0xFF20282E,
+                fillHex = 0xFF4B6B4F,
+                depthFillHex = 0xFF203022,
             ),
             PolyLayer25D(
-                points = listOf(NormPoint(0.34f, 0.32f), NormPoint(0.60f, 0.32f), NormPoint(0.60f, 0.41f), NormPoint(0.34f, 0.41f)),
-                fillHex = 0xFF2B3942,
-                depthFillHex = 0xFF141C21,
+                points = listOf(NormPoint(0.32f, 0.31f), NormPoint(0.62f, 0.31f), NormPoint(0.62f, 0.41f), NormPoint(0.32f, 0.41f)),
+                fillHex = 0xFF26333D,
+                depthFillHex = 0xFF121A20,
             ),
             PolyLayer25D(
                 points = listOf(NormPoint(0.05f, 0.46f), NormPoint(0.26f, 0.45f), NormPoint(0.24f, 0.66f), NormPoint(0.05f, 0.62f)),
-                fillHex = 0xFF33434E,
-                depthFillHex = 0xFF172026,
+                fillHex = 0xFF3D5940,
+                depthFillHex = 0xFF18261A,
+            ),
+        ),
+    )
+
+    val RPG7 = ProceduralFallback25D(
+        id = "rpg7",
+        displayName = "RPG-7",
+        category = ModelCategory.WEAPON,
+        accentHex = 0xFFFF2A4B,
+        layers = listOf(
+            // Launch tube
+            PolyLayer25D(
+                points = listOf(NormPoint(0.08f, 0.42f), NormPoint(0.76f, 0.42f), NormPoint(0.76f, 0.56f), NormPoint(0.08f, 0.56f)),
+                fillHex = 0xFF55604E,
+                depthFillHex = 0xFF262C22,
+            ),
+            // Warhead cone
+            PolyLayer25D(
+                points = listOf(NormPoint(0.76f, 0.38f), NormPoint(0.95f, 0.49f), NormPoint(0.76f, 0.60f)),
+                fillHex = 0xFF3E4A36,
+                depthFillHex = 0xFF1D2419,
+            ),
+            // Rear exhaust cone
+            PolyLayer25D(
+                points = listOf(NormPoint(0.03f, 0.37f), NormPoint(0.11f, 0.42f), NormPoint(0.11f, 0.56f), NormPoint(0.03f, 0.61f)),
+                fillHex = 0xFF3B434A,
+                depthFillHex = 0xFF1B2024,
+            ),
+            // Fore grip
+            PolyLayer25D(
+                points = listOf(NormPoint(0.46f, 0.56f), NormPoint(0.54f, 0.56f), NormPoint(0.51f, 0.78f), NormPoint(0.43f, 0.78f)),
+                fillHex = 0xFF7B4B22,
+                depthFillHex = 0xFF3F2510,
             ),
         ),
     )
@@ -152,7 +220,7 @@ object ProceduralFallbacks {
         id = "drone",
         displayName = "Eye Drone",
         category = ModelCategory.ENEMY,
-        accentHex = 0xFFFF4D5A,
+        accentHex = 0xFFFF2A4B,
         layers = listOf(
             PolyLayer25D(
                 points = listOf(NormPoint(0.14f, 0.38f), NormPoint(0.86f, 0.38f), NormPoint(0.76f, 0.54f), NormPoint(0.24f, 0.54f)),
@@ -168,7 +236,7 @@ object ProceduralFallbacks {
             ),
             PolyLayer25D(
                 points = listOf(NormPoint(0.43f, 0.38f), NormPoint(0.57f, 0.38f), NormPoint(0.57f, 0.52f), NormPoint(0.43f, 0.52f)),
-                fillHex = 0xFFFF4D5A,
+                fillHex = 0xFFFF2A4B,
                 depthFillHex = 0xFF8C1F28,
             ),
         ),
@@ -178,21 +246,18 @@ object ProceduralFallbacks {
         id = "zombie",
         displayName = "Zombie",
         category = ModelCategory.ENEMY,
-        accentHex = 0xFF4ADE80,
+        accentHex = 0xFF00E676,
         layers = listOf(
-            // Torso
             PolyLayer25D(
                 points = listOf(NormPoint(0.34f, 0.36f), NormPoint(0.66f, 0.36f), NormPoint(0.62f, 0.68f), NormPoint(0.38f, 0.68f)),
                 fillHex = 0xFF3A4E59,
                 depthFillHex = 0xFF1C272E,
             ),
-            // Head
             PolyLayer25D(
                 points = listOf(NormPoint(0.38f, 0.14f), NormPoint(0.62f, 0.14f), NormPoint(0.62f, 0.36f), NormPoint(0.38f, 0.36f)),
                 fillHex = 0xFF69A870,
                 depthFillHex = 0xFF345938,
             ),
-            // Legs
             PolyLayer25D(
                 points = listOf(NormPoint(0.38f, 0.68f), NormPoint(0.48f, 0.68f), NormPoint(0.46f, 0.90f), NormPoint(0.36f, 0.90f)),
                 fillHex = 0xFF2E3840,
@@ -211,7 +276,9 @@ object ProceduralFallbacks {
         RIFLE,
         SHOTGUN,
         SMG,
+        UMP45,
         SNIPER,
+        RPG7,
         DRONE,
         ZOMBIE,
     ).associateBy { it.id }

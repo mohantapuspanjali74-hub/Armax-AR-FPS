@@ -9,6 +9,7 @@ navigationCompose = "2.8.5"
 datastorePreferences = "1.1.1"
 cameraX = "1.4.1"
 arcore = "1.46.0"
+filament = "1.56.0"
 mediapipeTasksVision = "0.10.18"
 coroutines = "1.9.0"
 kotlinxSerializationJson = "1.7.3"
@@ -45,6 +46,11 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 
 # Optional ARCore (checked defensively at runtime; never required)
 google-ar-core = { group = "com.google.ar", name = "core", version.ref = "arcore" }
+
+# Google Filament 3D PBR + glTF 2.0 renderer (with automatic 2.5D fallback)
+filament-android = { group = "com.google.android.filament", name = "filament-android", version.ref = "filament" }
+filament-gltfio = { group = "com.google.android.filament", name = "gltfio-android", version.ref = "filament" }
+filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
 
 # Offline Pose Landmarker (loads pose_landmarker_lite.task from assets)
 mediapipe-tasks-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediapipeTasksVision" }

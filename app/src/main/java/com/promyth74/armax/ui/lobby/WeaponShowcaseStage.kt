@@ -63,13 +63,14 @@ data class WeaponStats(
     val mobility: Float,
 )
 
-private fun statsForWeapon(id: String): WeaponStats = when (id) {
-    "pistol" -> WeaponStats(damage = 0.42f, fireRate = 0.58f, range = 0.40f, mobility = 0.96f)
-    "rifle" -> WeaponStats(damage = 0.68f, fireRate = 0.78f, range = 0.74f, mobility = 0.70f)
-    "shotgun" -> WeaponStats(damage = 0.96f, fireRate = 0.34f, range = 0.28f, mobility = 0.62f)
-    "smg" -> WeaponStats(damage = 0.50f, fireRate = 0.94f, range = 0.48f, mobility = 0.88f)
-    "sniper" -> WeaponStats(damage = 0.98f, fireRate = 0.24f, range = 0.98f, mobility = 0.50f)
-    else -> WeaponStats(damage = 0.60f, fireRate = 0.60f, range = 0.60f, mobility = 0.70f)
+private fun statsForWeapon(id: String): WeaponStats {
+    val w = com.promyth74.armax.arsenal.WeaponRegistry.weaponById(id)
+    return WeaponStats(
+        damage = w.statDamage,
+        fireRate = w.statFireRate,
+        range = w.statRange,
+        mobility = w.statMobility,
+    )
 }
 
 /**

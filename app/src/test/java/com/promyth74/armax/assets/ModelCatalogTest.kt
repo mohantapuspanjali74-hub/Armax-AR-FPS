@@ -9,9 +9,13 @@ class ModelCatalogTest {
 
     @Test
     fun allBasicModelsHaveValidProceduralFallback() {
-        assertEquals(7, ModelCatalog.BASIC_ENTRIES.size)
+        assertEquals(9, ModelCatalog.BASIC_ENTRIES.size)
         val ids = ModelCatalog.BASIC_ENTRIES.map { it.id }.toSet()
-        assertTrue(ids.containsAll(listOf("pistol", "rifle", "shotgun", "smg", "sniper", "drone", "zombie")))
+        assertTrue(
+            ids.containsAll(
+                listOf("mp5", "ump45", "deagle", "shotgun", "rpg7", "awm", "m416", "drone", "zombie"),
+            ),
+        )
         ModelCatalog.BASIC_ENTRIES.forEach { entry ->
             assertTrue("Missing layers for ${entry.id}", entry.fallback25D.layers.isNotEmpty())
             entry.fallback25D.layers.forEach { layer ->

@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,7 +62,9 @@ import com.promyth74.armax.core.ui.CrosshairOverlay
 import com.promyth74.armax.core.ui.PermissionGateCard
 
 @Composable
-fun ArmaxHomeScreen() {
+fun ArmaxHomeScreen(
+    onBack: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     var refreshTick by remember { mutableIntStateOf(0) }
     var cameraError by remember { mutableStateOf<String?>(null) }
@@ -116,17 +122,31 @@ fun ArmaxHomeScreen() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        text = "ARMAX",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = TacticalCyan,
-                    )
-                    Text(
-                        text = "PHASE 1 · OFFLINE AR FPS · PROMYTH 74",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TacticalMuted,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to Lobby",
+                                tint = TacticalCyan,
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "ARMAX",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = TacticalCyan,
+                        )
+                        Text(
+                            text = "SOLO ARENA · OFFLINE AR FPS · PROMYTH 74",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TacticalMuted,
+                        )
+                    }
                 }
                 StatusChip(
                     text = if (capabilities.hasPoseModelAsset) "POSE READY" else "POSE PENDING CI",

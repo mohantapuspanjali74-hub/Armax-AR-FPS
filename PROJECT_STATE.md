@@ -3,7 +3,7 @@
 **Game:** Armax — Offline AR FPS LAN Multiplayer Game  
 **Creator:** promyth 74  
 **Package:** `com.promyth74.armax`  
-**Current Phase:** Phase 1 — Foundation, Modular Architecture, Assets & CI
+**Current Phase:** Phase 2 — Tactical Esports UI, Lobby, Splash, Custom Assets & DataStore Persistence
 
 ---
 
@@ -37,9 +37,9 @@ Armax-AR-FPS/
 │   └── wrapper/                   # Gradle 8.10.2 wrapper
 ├── core-camera/                   # Reusable CameraX preview, tap-to-focus, rotation & permissions
 │   └── com.promyth74.armax.core.camera.*
-├── core-theme/                    # Tactical dark Material 3 color palette & monospace HUD typography
+├── core-theme/                    # Esports obsidian (#0B0F17), amber (#FFB300), cyan (#00E5FF), crimson (#FF2A4B)
 │   └── com.promyth74.armax.core.theme.*
-├── core-ui/                       # Edge-to-edge ArmaxScaffold, CrosshairOverlay, PermissionGateCard
+├── core-ui/                       # Beveled cyber-tactical cards, buttons, pills, ArmaxEmblem, ArmaxScaffold, Crosshair
 │   └── com.promyth74.armax.core.ui.*
 ├── app/                           # Main Android application (com.promyth74.armax)
 │   ├── src/main/
@@ -49,15 +49,27 @@ Armax-AR-FPS/
 │   │   │   └── basic/             # Workflow B CC0 starter GLB models (~1.4 MB total) + MANIFEST.md
 │   │   ├── java/com/promyth74/armax/
 │   │   │   ├── ArmaxApplication.kt
-│   │   │   ├── MainActivity.kt
+│   │   │   ├── MainActivity.kt               # Dark edge-to-edge host launching ArmaxNavHost
 │   │   │   ├── ar/RuntimeCapabilities.kt     # Defensive optional ARCore + GPS runtime probes
 │   │   │   ├── assets/ModelCatalog.kt        # GLB magic-byte verifier + safe fallback resolver
 │   │   │   ├── assets/ProceduralFallback25D.kt # Non-crash layered 2.5D definitions (guns, drone, zombie)
+│   │   │   ├── data/SettingsRepository.kt    # Jetpack DataStore Preferences persistence
+│   │   │   ├── navigation/ArmaxNavHost.kt    # Type-safe Compose Navigation graph
 │   │   │   └── ui/
-│   │   │       ├── ArmaxHomeScreen.kt        # Phase 1 viewfinder + runtime status + model strip
-│   │   │       └── Fallback25DRenderer.kt    # Compose Canvas 2.5D fallback renderer
+│   │   │       ├── ArmaxHomeScreen.kt        # Solo Arena viewfinder + runtime status + back to lobby
+│   │   │       ├── Fallback25DRenderer.kt    # Compose Canvas 2.5D fallback renderer
+│   │   │       ├── splash/SplashLoadingScreen.kt # ARMAX emblem, custom loading_bg.png, tips, progress bar
+│   │   │       ├── lobby/
+│   │   │       │   ├── LobbyScreen.kt        # BGMI/Free Fire style tactical command lobby
+│   │   │       │   ├── WeaponShowcaseStage.kt # Drag-to-rotate weapon pedestal + stats
+│   │   │       │   └── CreditsModal.kt       # "Armax — Created & Directed by promyth 74"
+│   │   │       ├── settings/SettingsScreen.kt # Full DataStore-backed settings editor
+│   │   │       ├── studio/CustomAssetsScreen.kt # Photo Picker importer for custom loading_bg.png
+│   │   │       └── common/TacticalModulePlaceholder.kt # Armory + Host/Join LAN + HUD Editor screens
 │   │   └── res/                   # Adaptive launcher icon, dark theme, strings
-│   └── src/test/java/com/promyth74/armax/assets/ModelCatalogTest.kt
+│   └── src/test/java/com/promyth74/armax/
+│       ├── assets/ModelCatalogTest.kt
+│       └── data/SettingsValidationTest.kt
 ├── PROJECT_STATE.md
 └── README.md
 ```
@@ -79,7 +91,8 @@ Hardware features (`camera`, `camera.autofocus`, `camera.ar`, `location.gps`, `w
 
 ## 4. Key Dependencies (`gradle/libs.versions.toml`)
 
-- **AndroidX & Compose:** `core-ktx:1.15.0`, `lifecycle-runtime-*:2.8.7`, `activity-compose:1.9.3`, `compose-bom:2024.12.01`, Material 3, Material Icons Extended
+- **AndroidX & Compose:** `core-ktx:1.15.0`, `lifecycle-runtime-*:2.8.7`, `activity-compose:1.9.3`, `compose-bom:2024.12.01`, Foundation, Material 3, Material Icons Extended
+- **Navigation & Persistence:** `navigation-compose:2.8.5` (type-safe `@Serializable` routes), `datastore-preferences:1.1.1`
 - **CameraX:** `camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view` (`1.4.1`)
 - **Optional ARCore:** `com.google.ar:core:1.46.0` (never throws/blocks when unsupported)
 - **Offline ML:** `com.google.mediapipe:tasks-vision:0.10.18` (pairs with `pose_landmarker_lite.task`)
@@ -105,6 +118,9 @@ CC0 1.0 public-domain `.glb` models sourced from [`Touhid-HZ/shooter-asset-libra
 Offline pose model (auto-downloaded in CI if missing, gitignored):
 - `app/src/main/assets/models/pose_landmarker_lite.task`
 
+Custom user asset storage:
+- `filesDir/custom_assets/loading_bg.png` — Optional custom splash/loading wallpaper managed via **Custom Assets Studio**.
+
 ---
 
 ## 6. Completed Phases
@@ -116,11 +132,19 @@ Offline pose model (auto-downloaded in CI if missing, gitignored):
   - Workflow B CC0 `.glb` starter models fetched and glTF-header-verified (`scripts/fetch-assets.sh`).
   - Procedural 2.5D fallback silhouettes (`ProceduralFallbacks` + `Fallback25DRenderer`) preventing missing-asset crashes.
   - GitHub Actions workflow `.github/workflows/android-apk.yml` downloading `pose_landmarker_lite.task`, verifying GLBs, building debug APK, and uploading `Armax-debug.apk`.
-  - Unit tests (`ModelCatalogTest`) covering fallback definitions and GLB magic-byte validation.
+  - Verified green CI build (`#52337675892`).
+
+- [x] **Phase 2 — Esports Tactical UI, Splash, Lobby & DataStore Persistence**
+  - Upgraded `:core-theme` & `:core-ui` to obsidian slate (`#0B0F17`), tactical amber (`#FFB300`), neon cyan (`#00E5FF`), crimson (`#FF2A4B`) with beveled cyber-tactical cards, glow borders, corner ticks, action buttons, and custom `ArmaxEmblem`.
+  - Type-safe Jetpack Navigation Compose graph (`ArmaxNavHost`) modeled after `android/camera-samples`.
+  - **Splash & Custom Loading Screen** (`SplashLoadingScreen.kt`): `ARMAX` emblem, *"Made by promyth 74"*, animated segmented tactical bar, rotating combat tips, and automatic loading of `filesDir/custom_assets/loading_bg.png`.
+  - **Custom Assets Studio** (`CustomAssetsScreen.kt`): Android Photo Picker workflow to upload, preview, and clear `filesDir/custom_assets/loading_bg.png`.
+  - **BGMI/Free Fire Style Main Lobby** (`LobbyScreen.kt`): drag-to-rotate interactive weapon showcase stage (`WeaponShowcaseStage.kt`), 4 mode cards (FFA, Team Deathmatch Red/Blue, Battle Royale, Solo Drones & Zombies), Play Solo, Host LAN (QR), Join LAN (Scan QR), Armory & Skins, Custom Assets Studio, HUD Editor, Settings, and Credits modal (*"Armax — Created & Directed by promyth 74"*).
+  - **Settings & Profile Persistence** (`SettingsRepository.kt` via DataStore Preferences) storing callsign, team preference, graphics preset, FPS cap, 3D/2.5D render mode, sensitivity, gyro, auto-fire, aim assist, ARCore toggle, GPS toggle, team color tolerance, audio volumes, per-event vibration levels, selected weapon, and selected game mode.
+  - Unit tests (`SettingsValidationTest.kt`) covering sanitizer & clamping rules.
 
 ## 7. Planned Next Phases
 
-- [ ] **Phase 2:** 3D/2.5D AR rendering engine (Filament/Sceneview optional 3D GLB + 2.5D billboard fallback for non-ARCore phones).
-- [ ] **Phase 3:** Offline MediaPipe `PoseLandmarker` hit-zone detection pipeline (head/torso/limb hitboxes).
-- [ ] **Phase 4:** Offline LAN UDP/mDNS discovery & low-latency state sync multiplayer.
-- [ ] **Phase 5:** Weapons, recoil/haptics, HUD combat loop, audio SFX, and bot/zombie/drone wave modes.
+- [ ] **Phase 3:** 3D/2.5D AR rendering engine (optional 3D GLB + 2.5D billboard fallback for non-ARCore phones) & offline MediaPipe `PoseLandmarker` hit-zone detection.
+- [ ] **Phase 4:** Offline LAN multiplayer with Host QR code generation, Join QR scanning, UDP/mDNS discovery, and low-latency state sync.
+- [ ] **Phase 5:** Full combat loop (weapons, recoil/haptics, audio SFX, HUD editor, zombie/drone waves, and Red/Blue team color detection).

@@ -1,35 +1,32 @@
 package com.promyth74.armax.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.view.MotionEvent
+import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,45 +34,108 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.promyth74.armax.R
-import com.promyth74.armax.ar.ArCoreMode
+import com.promyth74.armax.ar.ArCameraEngine
 import com.promyth74.armax.ar.GpsStatus
 import com.promyth74.armax.ar.RuntimeCapabilityProbe
-import com.promyth74.armax.assets.ModelCatalog
-import com.promyth74.armax.assets.ResolvedModel
+import com.promyth74.armax.ar.TrackingMode
 import com.promyth74.armax.core.camera.CameraPermissions
-import com.promyth74.armax.core.camera.CameraXPreviewSurface
 import com.promyth74.armax.core.theme.TacticalAmber
-import com.promyth74.armax.core.theme.TacticalBorder
 import com.promyth74.armax.core.theme.TacticalCrimson
 import com.promyth74.armax.core.theme.TacticalCyan
 import com.promyth74.armax.core.theme.TacticalGreen
-import com.promyth74.armax.core.theme.TacticalInk
 import com.promyth74.armax.core.theme.TacticalMuted
-import com.promyth74.armax.core.theme.TacticalSurfaceGlass
 import com.promyth74.armax.core.ui.ArmaxScaffold
 import com.promyth74.armax.core.ui.CrosshairOverlay
 import com.promyth74.armax.core.ui.PermissionGateCard
+import com.promyth74.armax.core.ui.TacticalActionButton
+import com.promyth74.armax.core.ui.TacticalBevelCard
+import com.promyth74.armax.core.ui.TacticalStatusPill
+import com.promyth74.armax.data.ArmaxSettings
+import com.promyth74.armax.ui.arena.HitboxSkeletonOverlay
+import com.promyth74.armax.vision.OfflinePoseHitDetector
+import com.promyth74.armax.vision.PoseDelegateMode
+import com.promyth74.armax.vision.ShotHitResult
 
+@SuppressLint("ClickableViewAccessibility")
 @Composable
 fun ArmaxHomeScreen(
+    settings: ArmaxSettings = ArmaxSettings(),
     onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var refreshTick by remember { mutableIntStateOf(0) }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    var viewportW by remember { mutableStateOf(0f) }
+    var viewportH by remember { mutableStateOf(0f) }
+    var lastShotResult by remember { mutableStateOf<ShotHitResult?>(null) }
 
     val capabilities = remember(context, refreshTick) {
         RuntimeCapabilityProbe.inspect(context)
     }
-    val models = remember(context, refreshTick) {
-        ModelCatalog.resolveAll(context)
+
+    val hitDetector = remember(context) {
+        OfflinePoseHitDetector(context).apply { initialize() }
     }
-    var selectedModel by remember(models) { mutableStateOf(models.firstOrNull()) }
+    val cameraEngine = remember(context, hitDetector) {
+        ArCameraEngine(context, hitDetector)
+    }
+
+    val poseState by hitDetector.stateFlow.collectAsStateWithLifecycle()
+    val engineStats by cameraEngine.statsFlow.collectAsStateWithLifecycle()
+    val trackingPose by cameraEngine.trackingPoseFlow.collectAsStateWithLifecycle()
+
+    LaunchedEffect(settings.selectedGameMode, settings.teamPreference, settings.teamColorTolerance) {
+        hitDetector.updateMatchContext(
+            gameMode = settings.selectedGameMode,
+            shooterTeam = settings.teamPreference,
+            teamColorTolerance = settings.teamColorTolerance,
+        )
+    }
+
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+
+    LaunchedEffect(
+        capabilities.hasCameraPermission,
+        lifecycleOwner,
+        previewView,
+        settings.lowResPreview480p,
+        settings.arCoreEnabled,
+    ) {
+        if (!capabilities.hasCameraPermission) return@LaunchedEffect
+        cameraEngine.bind(
+            lifecycleOwner = lifecycleOwner,
+            previewView = previewView,
+            lowRes480p = settings.lowResPreview480p,
+            arCoreEnabled = settings.arCoreEnabled,
+        ).onFailure { err ->
+            cameraError = err.localizedMessage ?: "Camera unavailable"
+        }
+    }
+
+    DisposableEffect(cameraEngine, hitDetector) {
+        onDispose {
+            cameraEngine.release()
+            hitDetector.close()
+        }
+    }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -85,13 +145,42 @@ fun ArmaxHomeScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { refreshTick++ }
 
-    ArmaxScaffold {
+    ArmaxScaffold(
+        modifier = Modifier.onSizeChanged { size ->
+            viewportW = size.width.toFloat()
+            viewportH = size.height.toFloat()
+            hitDetector.updateViewport(viewportW, viewportH)
+        },
+    ) {
         if (capabilities.hasCameraPermission) {
-            CameraXPreviewSurface(
+            AndroidView(
+                factory = {
+                    previewView.apply {
+                        setOnTouchListener { view, event ->
+                            if (event.action == MotionEvent.ACTION_UP) {
+                                cameraEngine.focusAt(this, event.x, event.y)
+                                view.performClick()
+                            }
+                            true
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxSize(),
-                onBindError = { cameraError = it.localizedMessage ?: "Camera unavailable" },
             )
-            CrosshairOverlay()
+
+            // Optional "Show AI Hitbox Skeleton" debug overlay from Settings
+            if (settings.showAiHitboxSkeleton) {
+                HitboxSkeletonOverlay(state = poseState)
+            }
+
+            CrosshairOverlay(
+                color = when (lastShotResult) {
+                    ShotHitResult.HEAD -> TacticalCrimson
+                    ShotHitResult.BODY -> TacticalAmber
+                    ShotHitResult.FRIENDLY -> TacticalGreen
+                    else -> TacticalCyan
+                },
+            )
         } else {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -114,7 +203,7 @@ fun ArmaxHomeScreen(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -124,7 +213,7 @@ fun ArmaxHomeScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
@@ -142,37 +231,38 @@ fun ArmaxHomeScreen(
                             color = TacticalCyan,
                         )
                         Text(
-                            text = "SOLO ARENA · OFFLINE AR FPS · PROMYTH 74",
+                            text = "${settings.selectedGameMode.title.uppercase()} · ${engineStats.previewLabel}",
                             style = MaterialTheme.typography.labelSmall,
                             color = TacticalMuted,
                         )
                     }
                 }
-                StatusChip(
-                    text = if (capabilities.hasPoseModelAsset) "POSE READY" else "POSE PENDING CI",
-                    accent = if (capabilities.hasPoseModelAsset) TacticalGreen else TacticalAmber,
+                TacticalStatusPill(
+                    text = "POSE ${poseState.activeDelegate.label}",
+                    accentColor = when (poseState.activeDelegate) {
+                        PoseDelegateMode.GPU -> TacticalGreen
+                        PoseDelegateMode.CPU -> TacticalAmber
+                        PoseDelegateMode.UNAVAILABLE -> TacticalCrimson
+                    },
                 )
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusChip(
-                    text = capabilities.arCoreMode.label,
-                    accent = when (capabilities.arCoreMode) {
-                        ArCoreMode.SUPPORTED_INSTALLED -> TacticalGreen
-                        ArCoreMode.SUPPORTED_NEEDS_INSTALL -> TacticalAmber
-                        ArCoreMode.UNSUPPORTED_FALLBACK -> TacticalCyan
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TacticalStatusPill(
+                    text = trackingPose.mode.label,
+                    accentColor = when (trackingPose.mode) {
+                        TrackingMode.ARCORE_6DOF -> TacticalGreen
+                        TrackingMode.ROTATION_VECTOR_3DOF -> TacticalCyan
+                        TrackingMode.STATIC_FALLBACK -> TacticalAmber
                     },
                 )
-                StatusChip(
-                    text = "GPS: ${capabilities.gpsStatus.label}",
-                    accent = when (capabilities.gpsStatus) {
-                        GpsStatus.ENABLED -> TacticalGreen
-                        GpsStatus.PERMISSION_NOT_GRANTED,
-                        GpsStatus.PROVIDER_DISABLED -> TacticalMuted
-                    },
+                TacticalStatusPill(
+                    text = "AI ${engineStats.analysisFps.toInt()} FPS · ${poseState.targets.size} TGT",
+                    accentColor = TacticalCyan,
                 )
+                if (settings.showAiHitboxSkeleton) {
+                    TacticalStatusPill(text = "SKELETON ON", accentColor = TacticalAmber)
+                }
             }
 
             if (capabilities.gpsStatus == GpsStatus.PERMISSION_NOT_GRANTED) {
@@ -180,7 +270,6 @@ fun ArmaxHomeScreen(
                     onClick = {
                         optionalLocationLauncher.launch(CameraPermissions.OPTIONAL_LOCATION.toTypedArray())
                     },
-                    modifier = Modifier.padding(top = 0.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.enable_gps_optional),
@@ -191,24 +280,26 @@ fun ArmaxHomeScreen(
             }
 
             cameraError?.let { err ->
-                StatusChip(text = "CAM: $err", accent = TacticalCrimson)
+                TacticalStatusPill(text = "CAM: $err", accentColor = TacticalCrimson)
             }
         }
 
-        // Bottom Workflow B starter model & 2.5D fallback strip
-        Surface(
+        // Bottom tactical vision test panel
+        TacticalBevelCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(16.dp),
-            color = TacticalSurfaceGlass,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, TacticalBorder),
+                .padding(14.dp),
+            accentColor = TacticalCyan,
+            highlighted = true,
+            cutPx = 16f,
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -216,105 +307,40 @@ fun ArmaxHomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "WORKFLOW B MODELS (${capabilities.loadedGlbCount}/${capabilities.totalModelCount} GLB)",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TacticalInk,
-                    )
-                    Text(
-                        text = "2.5D FALLBACK ACTIVE",
+                        text = "WEAPON: ${settings.selectedWeaponId.uppercase()} · TEAM: ${settings.teamPreference.label}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TacticalCyan,
+                        color = TacticalMuted,
                     )
-                }
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(models, key = { it.entry.id }) { model ->
-                        ModelTile(
-                            model = model,
-                            selected = selectedModel?.entry?.id == model.entry.id,
-                            onClick = { selectedModel = model },
+                    lastShotResult?.let { hit ->
+                        TacticalStatusPill(
+                            text = hit.label,
+                            accentColor = when (hit) {
+                                ShotHitResult.HEAD -> TacticalCrimson
+                                ShotHitResult.BODY -> TacticalAmber
+                                ShotHitResult.FRIENDLY -> TacticalGreen
+                                ShotHitResult.NONE -> TacticalMuted
+                            },
                         )
                     }
                 }
 
-                selectedModel?.let { active ->
-                    val modeLabel = if (active.usingGlb3D) {
-                        "3D GLB (${active.assetSizeBytes / 1024} KB)"
-                    } else {
-                        "Procedural 2.5D Fallback"
-                    }
-                    Text(
-                        text = "${active.entry.displayName} · $modeLabel",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TacticalMuted,
-                    )
-                }
+                TacticalActionButton(
+                    label = "FIRE TEST (${if (settings.selectedWeaponId == "shotgun") "8 PELLETS" else "SINGLE SHOT"})",
+                    onClick = {
+                        val isShotgun = settings.selectedWeaponId == "shotgun"
+                        lastShotResult = hitDetector.evaluateShot(
+                            crosshairX = viewportW * 0.5f,
+                            crosshairY = viewportH * 0.5f,
+                            spreadRadius = if (isShotgun) 72f else 0f,
+                            pellets = if (isShotgun) 8 else 1,
+                        )
+                    },
+                    icon = Icons.Rounded.GpsFixed,
+                    accentColor = TacticalAmber,
+                    filled = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun StatusChip(
-    text: String,
-    accent: Color,
-) {
-    Surface(
-        color = TacticalSurfaceGlass,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.6f)),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = accent,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun ModelTile(
-    model: ResolvedModel,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val borderColor = if (selected) TacticalCyan else TacticalBorder
-    val badgeColor = if (model.usingGlb3D) TacticalGreen else TacticalAmber
-
-    Surface(
-        modifier = Modifier
-            .size(width = 88.dp, height = 84.dp)
-            .clickable(onClick = onClick),
-        color = Color(0xCC111920),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Fallback25DRenderer(
-                spec = model.entry.fallback25D,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp),
-            )
-            Text(
-                text = model.entry.displayName.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = TacticalInk,
-                maxLines = 1,
-            )
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(badgeColor),
-            )
         }
     }
 }

@@ -175,6 +175,11 @@ fun SettingsScreen(
                     labelOf = { it.label },
                     onSelect = { mode -> onUpdate { it.copy(renderMode = mode) } },
                 )
+                TacticalToggleRow(
+                    label = "LOW-END 480P CAMERA PREVIEW",
+                    checked = settings.lowResPreview480p,
+                    onCheckedChange = { checked -> onUpdate { it.copy(lowResPreview480p = checked) } },
+                )
             }
 
             // Controls & Aim
@@ -225,6 +230,11 @@ fun SettingsScreen(
                     label = "GPS CALIBRATION (RECOMMENDED)",
                     checked = settings.gpsEnabled,
                     onCheckedChange = { checked -> onUpdate { it.copy(gpsEnabled = checked) } },
+                )
+                TacticalToggleRow(
+                    label = "SHOW AI HITBOX SKELETON",
+                    checked = settings.showAiHitboxSkeleton,
+                    onCheckedChange = { checked -> onUpdate { it.copy(showAiHitboxSkeleton = checked) } },
                 )
             }
 

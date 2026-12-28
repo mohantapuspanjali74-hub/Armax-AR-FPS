@@ -102,7 +102,10 @@ fun ArmaxNavHost() {
         }
 
         composable<ArmaxRoute.SoloArena> {
-            ArmaxHomeScreen(onBack = { navController.popBackStack() })
+            ArmaxHomeScreen(
+                settings = settings,
+                onBack = { navController.popBackStack() },
+            )
         }
 
         composable<ArmaxRoute.HostLan> {

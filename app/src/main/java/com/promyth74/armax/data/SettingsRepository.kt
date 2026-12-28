@@ -85,6 +85,8 @@ data class ArmaxSettings(
     val vibDamage: Float = 0.90f,
     val selectedWeaponId: String = "rifle",
     val selectedGameMode: GameMode = GameMode.SOLO,
+    val lowResPreview480p: Boolean = false,
+    val showAiHitboxSkeleton: Boolean = false,
 )
 
 object SettingsSanitizer {
@@ -140,6 +142,8 @@ class SettingsRepository(private val context: Context) {
         val VIB_DAMAGE = floatPreferencesKey("vib_damage")
         val SELECTED_WEAPON_ID = stringPreferencesKey("selected_weapon_id")
         val SELECTED_GAME_MODE = stringPreferencesKey("selected_game_mode")
+        val LOW_RES_PREVIEW_480P = booleanPreferencesKey("low_res_preview_480p")
+        val SHOW_AI_HITBOX_SKELETON = booleanPreferencesKey("show_ai_hitbox_skeleton")
     }
 
     val settingsFlow: Flow<ArmaxSettings> = context.armaxSettingsDataStore.data
@@ -177,6 +181,8 @@ class SettingsRepository(private val context: Context) {
                 vibDamage = SettingsSanitizer.clampNormalized(prefs[Keys.VIB_DAMAGE] ?: 0.90f),
                 selectedWeaponId = prefs[Keys.SELECTED_WEAPON_ID] ?: "rifle",
                 selectedGameMode = GameMode.fromId(prefs[Keys.SELECTED_GAME_MODE] ?: GameMode.SOLO.id),
+                lowResPreview480p = prefs[Keys.LOW_RES_PREVIEW_480P] ?: false,
+                showAiHitboxSkeleton = prefs[Keys.SHOW_AI_HITBOX_SKELETON] ?: false,
             )
         }
 
@@ -208,6 +214,8 @@ class SettingsRepository(private val context: Context) {
                 vibDamage = SettingsSanitizer.clampNormalized(prefs[Keys.VIB_DAMAGE] ?: 0.90f),
                 selectedWeaponId = prefs[Keys.SELECTED_WEAPON_ID] ?: "rifle",
                 selectedGameMode = GameMode.fromId(prefs[Keys.SELECTED_GAME_MODE] ?: GameMode.SOLO.id),
+                lowResPreview480p = prefs[Keys.LOW_RES_PREVIEW_480P] ?: false,
+                showAiHitboxSkeleton = prefs[Keys.SHOW_AI_HITBOX_SKELETON] ?: false,
             )
             val updated = transform(current)
             prefs[Keys.CALLSIGN] = SettingsSanitizer.sanitizeCallsign(updated.callsign)
@@ -235,6 +243,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.VIB_DAMAGE] = SettingsSanitizer.clampNormalized(updated.vibDamage)
             prefs[Keys.SELECTED_WEAPON_ID] = updated.selectedWeaponId
             prefs[Keys.SELECTED_GAME_MODE] = updated.selectedGameMode.id
+            prefs[Keys.LOW_RES_PREVIEW_480P] = updated.lowResPreview480p
+            prefs[Keys.SHOW_AI_HITBOX_SKELETON] = updated.showAiHitboxSkeleton
         }
     }
 

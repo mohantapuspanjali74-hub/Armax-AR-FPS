@@ -1,0 +1,31 @@
+# Gradle
+.gradle/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+.cxx/
+captures/
+*.hprof
+
+# APKs & Artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Auto-downloaded offline ML model (fetched by scripts/fetch-assets.sh & CI)
+app/src/main/assets/models/*.task
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
+# OS
+.DS_Store
+Thumbs.db

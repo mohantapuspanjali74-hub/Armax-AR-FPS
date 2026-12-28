@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Armax</string>
+    <string name="camera_permission_title">CAMERA ACCESS REQUIRED</string>
+    <string name="camera_permission_body">Armax uses your camera for the live AR FPS viewfinder. Gameplay works offline on ARCore and non-ARCore devices.</string>
+    <string name="grant_camera">ENABLE CAMERA</string>
+    <string name="enable_gps_optional">ENABLE GPS (OPTIONAL)</string>
+    <string name="gps_recommended_note">GPS is optional, though recommended when enabled for future outdoor arena calibration.</string>
+</resources>

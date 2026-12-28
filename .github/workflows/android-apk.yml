@@ -1,0 +1,57 @@
+name: Build Armax Debug APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure scripts are executable
+        run: chmod +x ./gradlew ./scripts/fetch-assets.sh
+
+      - name: Auto-download offline pose model & verify Workflow B CC0 GLB starter models
+        run: ./scripts/fetch-assets.sh
+
+      - name: Verify offline assets exist
+        run: |
+          test -s app/src/main/assets/models/pose_landmarker_lite.task
+          ls -lh app/src/main/assets/models/
+          ls -lh app/src/main/assets/models/basic/
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare Armax-debug.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Armax-debug.apk
+          ls -lh Armax-debug.apk
+
+      - name: Upload Armax-debug.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Armax-debug.apk
+          path: Armax-debug.apk
+          if-no-files-found: error
+          retention-days: 30

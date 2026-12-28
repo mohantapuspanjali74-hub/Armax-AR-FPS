@@ -1,0 +1,1 @@
+# Keeps app/src/main/assets/models/ tracked in git while *.task files are auto-downloaded by scripts/fetch-assets.sh & CI.

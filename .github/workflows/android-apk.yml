@@ -40,6 +40,9 @@ jobs:
           ls -lh app/src/main/assets/models/
           ls -lh app/src/main/assets/models/basic/
 
+      - name: Run Debug Unit Tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon
 

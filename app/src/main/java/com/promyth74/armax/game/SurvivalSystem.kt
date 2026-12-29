@@ -210,19 +210,24 @@ object SurvivalSystem {
         if (next.lifeState != PlayerLifeState.ALIVE) return next
 
         // 3. Active healing cast progression
+        val hadBoostBeforeCast = next.boost > 0f
+        var boostDt = dtSec
         next.activeCast?.let { cast ->
             val updatedElapsed = cast.elapsedSec + dtSec
             if (updatedElapsed >= cast.item.castDurationSec) {
                 next = applyCompletedHeal(next, cast.item)
+                if (!hadBoostBeforeCast && cast.item == HealingItem.ENERGY_DRINK) {
+                    boostDt = (updatedElapsed - cast.item.castDurationSec).coerceAtLeast(0f)
+                }
             } else {
                 next = next.copy(activeCast = cast.copy(elapsedSec = updatedElapsed))
             }
         }
 
         // 4. Energy drink boost drain & passive HP regeneration
-        if (next.boost > 0f) {
-            val drainedBoost = (next.boost - BOOST_DRAIN_PER_SEC * dtSec).coerceAtLeast(0f)
-            val regenRaw = BOOST_REGEN_HP_PER_SEC * dtSec + (regenAccumulator?.get(0) ?: 0f)
+        if (next.boost > 0f && boostDt > 0f) {
+            val drainedBoost = (next.boost - BOOST_DRAIN_PER_SEC * boostDt).coerceAtLeast(0f)
+            val regenRaw = BOOST_REGEN_HP_PER_SEC * boostDt + (regenAccumulator?.get(0) ?: 0f)
             val wholeHp = regenRaw.toInt()
             if (regenAccumulator != null) {
                 regenAccumulator[0] = regenRaw - wholeHp

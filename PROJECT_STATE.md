@@ -30,7 +30,7 @@
 ```text
 Armax-AR-FPS/
 ├── .github/workflows/
-│   └── android-apk.yml            # CI: fetch pose model + verify GLBs + assembleDebug + upload Armax-debug.apk
+│   └── android-apk.yml            # CI: fetch assets + testDebugUnitTest + assembleDebug + upload Armax-debug.apk
 ├── scripts/
 │   └── fetch-assets.sh            # Shared asset fetcher/verifier (CC0 GLBs + pose_landmarker_lite.task)
 ├── gradle/
@@ -158,3 +158,7 @@ CC0 1.0 public-domain `.glb` models from [`Touhid-HZ/shooter-asset-library`](htt
   - **`ArmaxAudioEngine.kt` + `ProceduralSfxGenerator.kt`:** Zero-latency `SoundPool` loading user custom SFX first with built-in PCM-16 WAV fallbacks for all 19 events, plus looping `MediaPlayer` BGM strictly honoring Settings volume sliders (`master`, `sfx`, `music`, `ui`). Wired into `ArmaxNavHost.kt` and `ArmaxHomeScreen.kt`.
   - **Hybrid Renderer Upgrades:** Live calibrated `ModelTransform` applied in `FilamentWeaponView`, plus custom 2.5D PNG skin clipping in `WeaponFallback25DView` & `EnemyLayer25D`.
   - **Final QA & Polish:** Verified required Camera vs optional offline GNSS GPS permission prompts (`strings.xml`), verified **Armax** and **promyth 74** credits across Splash, Lobby, Credits Modal, and Settings About tab, bumped to `1.0.0-phase8` (`versionCode = 8`), added unit tests (`CustomAssetRegistryTest.kt`, `ProceduralSfxGeneratorTest.kt`).
+- [x] **CI & Gradle Stability Fix (Post-Phase 8):**
+  - Added Google's official Maven Central mirror (`https://maven-central.storage-download.googleapis.com/maven2/`) before `mavenCentral()` in both `pluginManagement` and `dependencyResolutionManagement` inside `settings.gradle.kts` to avoid HTTP 429 rate limits (unblocking local Gradle builds in the VM).
+  - Added `./gradlew testDebugUnitTest --no-daemon` to `.github/workflows/android-apk.yml` ahead of `assembleDebug` so all **40 JUnit unit tests** are verified in CI on every build.
+  - Fixed a real Energy Drink boost drain timing bug in `SurvivalSystem.tick` caught by `SurvivalSystemTest.energyDrinkAddsBoostAndRegeneratesHp` (boost now drains only for time elapsed after cast completion).

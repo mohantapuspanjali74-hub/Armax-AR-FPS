@@ -102,6 +102,9 @@ import com.promyth74.armax.ui.arena.CombatOverlayCanvas
 import com.promyth74.armax.ui.arena.CornerUavRadar
 import com.promyth74.armax.ui.arena.DbnoAndRecallBanner
 import com.promyth74.armax.ui.arena.FloatingDamage
+import com.promyth74.armax.assets.BgmSlot
+import com.promyth74.armax.assets.SfxEvent
+import com.promyth74.armax.audio.ArmaxAudioEngine
 import com.promyth74.armax.ui.arena.HealingWheelBar
 import com.promyth74.armax.ui.arena.HitboxSkeletonOverlay
 import com.promyth74.armax.ui.arena.LootPickupBanner
@@ -121,6 +124,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ArmaxHomeScreen(
     settings: ArmaxSettings = ArmaxSettings(),
+    audioEngine: ArmaxAudioEngine? = null,
     onSelectWeapon: ((String) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
@@ -248,6 +252,25 @@ fun ArmaxHomeScreen(
         )
     }
 
+    // Switch BGM cleanly between Combat and Victory/Defeat summary
+    LaunchedEffect(matchState.summary != null) {
+        if (matchState.summary != null) {
+            audioEngine?.playBgm(BgmSlot.VICTORY_DEFEAT)
+        } else {
+            audioEngine?.playBgm(BgmSlot.COMBAT)
+        }
+    }
+
+    // Play subtle enemy ambient cues when new Solo waves spawn
+    LaunchedEffect(matchState.wave, matchState.mode) {
+        if (matchState.mode == GameMode.SOLO) {
+            val hasZombie = matchState.enemies.any { it.kind == EnemyKind.ZOMBIE }
+            val hasDrone = matchState.enemies.any { it.kind == EnemyKind.DRONE }
+            if (hasZombie) audioEngine?.playSfx(SfxEvent.ZOMBIE_GROWL)
+            else if (hasDrone) audioEngine?.playSfx(SfxEvent.DRONE_HUM)
+        }
+    }
+
     // 60Hz game loop driving MatchEngine, SurvivalSystem, VFX, and animations
     LaunchedEffect(matchState.isFinished) {
         if (matchState.isFinished) return@LaunchedEffect
@@ -270,6 +293,7 @@ fun ArmaxHomeScreen(
                     val nextP = vfx.progress + dt * 2.2f
                     if (nextP >= 1f) {
                         haptics.playExplosion(settings)
+                        audioEngine?.playSfx(SfxEvent.RPG_EXPLOSION)
                         screenShake = 1.0f
                         RpgProjectileVfx(progress = 1f, blastAge = 0f)
                     } else {
@@ -281,6 +305,9 @@ fun ArmaxHomeScreen(
                 }
             }
 
+            val wasOutside = matchState.safeZone.isOutsideSafeZone
+            val prevKills = matchState.kills
+            val prevLifeState = matchState.survival.lifeState
             var updated = MatchEngine.tick(
                 state = matchState,
                 dtSec = dt,
@@ -290,6 +317,15 @@ fun ArmaxHomeScreen(
             )
             if (holdingRevive) {
                 updated = updated.copy(survival = SurvivalSystem.advanceRevive(updated.survival, dt))
+            }
+            if (prevLifeState == PlayerLifeState.KNOCKED_DBNO && updated.survival.lifeState == PlayerLifeState.ALIVE) {
+                audioEngine?.playSfx(SfxEvent.REVIVE)
+            }
+            if (!wasOutside && updated.safeZone.isOutsideSafeZone && updated.mode == GameMode.BR) {
+                audioEngine?.playSfx(SfxEvent.ZONE_WARNING)
+            }
+            if (updated.kills > prevKills) {
+                audioEngine?.playSfx(SfxEvent.KILL_CONFIRM)
             }
             if (updated.pendingDamageToPlayer > 0) {
                 haptics.playDamageTaken(settings)
@@ -312,6 +348,7 @@ fun ArmaxHomeScreen(
         if (isReloading || ammo >= weapon.magazineSize || matchState.survival.lifeState != PlayerLifeState.ALIVE) return
         isReloading = true
         haptics.playReload(settings)
+        audioEngine?.playSfx(SfxEvent.RELOAD)
         scope.launch {
             val speedBoost = matchState.survival.speedAndReloadMultiplier
             val totalMs = ((weapon.reloadSeconds / speedBoost) * 1000f).toLong().coerceAtLeast(350L)
@@ -330,6 +367,7 @@ fun ArmaxHomeScreen(
     fun fireShot() {
         if (isReloading || matchState.survival.lifeState != PlayerLifeState.ALIVE) return
         if (ammo <= 0) {
+            audioEngine?.playSfx(SfxEvent.EMPTY_CLICK)
             triggerReload()
             return
         }
@@ -338,11 +376,13 @@ fun ArmaxHomeScreen(
         muzzleFlashAlpha = 1f
         screenShake = (weapon.recoilKick * 0.45f).coerceAtLeast(0.12f)
         haptics.playWeaponFire(weapon.weaponClass, settings)
+        audioEngine?.playWeaponFire(weapon.id)
 
         if (weapon.isExplosive) {
             rpgVfx = RpgProjectileVfx(progress = 0f, blastAge = -1f)
             val closestEnemy = matchState.enemies.minByOrNull { it.distanceNorm }
-            matchState = MatchEngine.registerShot(
+            val prevKills = matchState.kills
+            val nextState = MatchEngine.registerShot(
                 state = matchState,
                 hitResult = ShotHitResult.BODY,
                 rawBodyDamage = weapon.bodyDamage,
@@ -350,6 +390,10 @@ fun ArmaxHomeScreen(
                 playerTeam = settings.teamPreference,
                 targetEnemyId = closestEnemy?.id,
             )
+            matchState = nextState
+            if (nextState.kills > prevKills) {
+                audioEngine?.playSfx(SfxEvent.KILL_CONFIRM)
+            }
             val id = ++damageCounter
             floatingDamages = floatingDamages + FloatingDamage(id, "AOE -${weapon.bodyDamage}", 0.50f, 0.46f, 0f, isHeadshot = true)
             hitMarkerType = ShotHitResult.BODY
@@ -384,7 +428,8 @@ fun ArmaxHomeScreen(
             }
         }
 
-        matchState = MatchEngine.registerShot(
+        val prevKills = matchState.kills
+        val nextState = MatchEngine.registerShot(
             state = matchState,
             hitResult = effectiveHit,
             rawBodyDamage = if (weapon.pellets > 1) weapon.bodyDamage * weapon.pellets else weapon.bodyDamage,
@@ -392,6 +437,10 @@ fun ArmaxHomeScreen(
             playerTeam = settings.teamPreference,
             targetEnemyId = hitEnemyId,
         )
+        matchState = nextState
+        if (nextState.kills > prevKills) {
+            audioEngine?.playSfx(SfxEvent.KILL_CONFIRM)
+        }
 
         hitMarkerType = effectiveHit
         if (effectiveHit != ShotHitResult.NONE) {
@@ -413,8 +462,14 @@ fun ArmaxHomeScreen(
                 isFriendly = effectiveHit == ShotHitResult.FRIENDLY,
             )
             when (effectiveHit) {
-                ShotHitResult.HEAD -> haptics.playHeadshot(settings)
-                ShotHitResult.BODY -> haptics.playHitMarker(settings)
+                ShotHitResult.HEAD -> {
+                    haptics.playHeadshot(settings)
+                    audioEngine?.playSfx(SfxEvent.HEADSHOT_DING)
+                }
+                ShotHitResult.BODY -> {
+                    haptics.playHitMarker(settings)
+                    audioEngine?.playSfx(SfxEvent.HIT_MARKER)
+                }
                 else -> Unit
             }
         }
@@ -871,6 +926,7 @@ fun ArmaxHomeScreen(
                     HealingWheelBar(
                         survival = matchState.survival,
                         onSelectHeal = { item ->
+                            audioEngine?.playSfx(SfxEvent.MEDKIT_HEAL)
                             matchState = matchState.copy(
                                 survival = SurvivalSystem.startHealCast(matchState.survival, item),
                             )
@@ -899,6 +955,7 @@ fun ArmaxHomeScreen(
                         matchState = matchState.copy(survival = SurvivalSystem.cancelRevive(matchState.survival))
                     },
                     onUseRecallBeacon = {
+                        audioEngine?.playSfx(SfxEvent.REVIVE)
                         matchState = matchState.copy(survival = SurvivalSystem.triggerRecallBeacon(matchState.survival))
                     },
                     modifier = Modifier.widthIn(max = 280.dp),

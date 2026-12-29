@@ -1,6 +1,8 @@
 package com.promyth74.armax.render
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.opengl.Matrix
 import android.view.Choreographer
 import android.view.TextureView
@@ -14,14 +16,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.android.filament.Engine
 import com.google.android.filament.View
@@ -30,7 +37,9 @@ import com.google.android.filament.utils.ModelViewer
 import com.google.android.filament.utils.Utils
 import com.promyth74.armax.arsenal.WeaponSkin
 import com.promyth74.armax.arsenal.WeaponSpec
+import com.promyth74.armax.assets.CustomAssetRegistry
 import com.promyth74.armax.assets.ModelCatalog
+import com.promyth74.armax.assets.ModelTransform
 import com.promyth74.armax.assets.ProceduralFallback25D
 import com.promyth74.armax.assets.ResolvedModel
 import com.promyth74.armax.data.RenderMode
@@ -88,6 +97,8 @@ fun HybridWeaponOverlay(
 ) {
     val context = LocalContext.current
     val resolvedWeapon = remember(context, weapon.id) { ModelCatalog.resolveById(context, weapon.id) }
+    val modelTransform = remember(context, weapon.id) { CustomAssetRegistry.getTransform(context, weapon.id) }
+    val customWeaponSkin = rememberCustomSkinBitmap(context, weapon.id)
     var filamentFailed by remember(renderMode) { mutableStateOf(false) }
 
     val useFilament = renderMode != RenderMode.FORCE_25D &&
@@ -101,14 +112,18 @@ fun HybridWeaponOverlay(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Render floating 2.5D AR enemies (drones / zombies) with distance scaling
+        // Render floating 2.5D AR enemies (drones / zombies) with distance scaling & optional custom skin
         if (enemies.isNotEmpty()) {
             val droneModel = remember(context) { ModelCatalog.resolveById(context, "drone") }
             val zombieModel = remember(context) { ModelCatalog.resolveById(context, "zombie") }
+            val droneSkin = rememberCustomSkinBitmap(context, "drone")
+            val zombieSkin = rememberCustomSkinBitmap(context, "zombie")
             EnemyLayer25D(
                 enemies = enemies,
                 droneSpec = droneModel.entry.fallback25D,
                 zombieSpec = zombieModel.entry.fallback25D,
+                droneSkinBitmap = droneSkin,
+                zombieSkinBitmap = zombieSkin,
                 swayTimeSec = animState.swayTimeSec,
                 globalScale = animState.enemyScale,
             )
@@ -118,6 +133,7 @@ fun HybridWeaponOverlay(
             FilamentWeaponView(
                 resolvedModel = resolvedWeapon,
                 animState = animState,
+                modelTransform = modelTransform,
                 onFailure = { filamentFailed = true },
                 modifier = Modifier.fillMaxSize(),
             )
@@ -125,6 +141,7 @@ fun HybridWeaponOverlay(
             WeaponFallback25DView(
                 spec = resolvedWeapon.entry.fallback25D,
                 skin = skin,
+                customSkinBitmap = customWeaponSkin,
                 animState = animState,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -132,10 +149,106 @@ fun HybridWeaponOverlay(
     }
 }
 
+/**
+ * Live 3D Filament / 2.5D fallback preview used by the Custom Asset Studio's
+ * FPS Model Transform Calibrator so users can align any Meshy AI `.glb` model interactively.
+ */
+@Composable
+fun ModelCalibrationPreview(
+    modelId: String,
+    transform: ModelTransform,
+    reloadToken: Int = 0,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val resolved = remember(context, modelId, reloadToken) {
+        ModelCatalog.resolveById(context, modelId)
+    }
+    val customSkin = rememberCustomSkinBitmap(context, modelId, reloadToken)
+    var filamentFailed by remember(modelId, reloadToken) { mutableStateOf(false) }
+
+    if (resolved.usingGlb3D && !filamentFailed) {
+        FilamentWeaponView(
+            resolvedModel = resolved,
+            animState = WeaponAnimState(),
+            modelTransform = transform,
+            onFailure = { filamentFailed = true },
+            modifier = modifier,
+        )
+    } else {
+        Box(modifier = modifier) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val normScale = (transform.scale / 0.58f).coerceIn(0.35f, 2.4f)
+                        scaleX = normScale
+                        scaleY = normScale
+                        translationX = transform.offsetX * size.width * 0.35f
+                        translationY = -transform.offsetY * size.height * 0.35f
+                        rotationY = transform.yawDeg
+                        rotationX = transform.pitchDeg
+                        rotationZ = transform.rollDeg
+                        cameraDistance = 12f * density
+                    },
+            ) {
+                val spec = resolved.entry.fallback25D
+                val w = size.width * 0.62f
+                val h = size.height * 0.62f
+                val ox = (size.width - w) / 2f
+                val oy = (size.height - h) / 2f
+                val accent = Color(spec.accentHex)
+
+                spec.layers.forEachIndexed { idx, layer ->
+                    if (layer.points.size < 3) return@forEachIndexed
+                    val path = Path().apply {
+                        val f = layer.points.first()
+                        moveTo(ox + f.x * w, oy + f.y * h)
+                        for (i in 1 until layer.points.size) {
+                            val p = layer.points[i]
+                            lineTo(ox + p.x * w, oy + p.y * h)
+                        }
+                        close()
+                    }
+                    if (idx == 0 && customSkin != null) {
+                        clipPath(path) {
+                            drawImage(
+                                image = customSkin.asImageBitmap(),
+                                dstOffset = IntOffset(ox.toInt(), oy.toInt()),
+                                dstSize = IntSize(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1)),
+                            )
+                        }
+                    } else {
+                        drawPath(path, color = Color(layer.fillHex))
+                    }
+                    drawPath(path, color = accent.copy(alpha = 0.85f), style = Stroke(width = 2.5f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberCustomSkinBitmap(
+    context: Context,
+    slotId: String,
+    reloadToken: Int = 0,
+): Bitmap? {
+    var bitmap by remember(slotId, reloadToken) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(context, slotId, reloadToken) {
+        bitmap = withContext(Dispatchers.IO) {
+            val file = CustomAssetRegistry.findSkinFile(context, slotId) ?: return@withContext null
+            runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+        }
+    }
+    return bitmap
+}
+
 @Composable
 private fun FilamentWeaponView(
     resolvedModel: ResolvedModel,
     animState: WeaponAnimState,
+    modelTransform: ModelTransform,
     onFailure: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -160,16 +273,17 @@ private fun FilamentWeaponView(
     val transformMatrix = remember { FloatArray(16) }
 
     val choreographer = remember { Choreographer.getInstance() }
-    val latestAnim = remember { mutableStateOf(animState) }
-    latestAnim.value = animState
+    val latestAnim by rememberUpdatedState(animState)
+    val latestTransform by rememberUpdatedState(modelTransform)
 
     val frameCallback = remember {
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 val mv = viewerRef ?: return
-                val anim = latestAnim.value
+                val anim = latestAnim
+                val tf = latestTransform.clamped()
                 runCatching {
-                    // Apply smooth idle sway, recoil kick, and reload tilt to loaded GLB root
+                    // Apply calibrated FPS transform + smooth idle sway, recoil kick, and reload tilt
                     mv.asset?.let { asset ->
                         val tm = mv.engine.transformManager
                         val inst = tm.getInstance(asset.root)
@@ -184,14 +298,14 @@ private fun FilamentWeaponView(
                             Matrix.setIdentityM(transformMatrix, 0)
                             Matrix.translateM(
                                 transformMatrix, 0,
-                                0.34f + swayX,
-                                -0.34f + swayY + reloadDrop,
-                                -1.45f + recoilZ,
+                                tf.offsetX + swayX,
+                                tf.offsetY + swayY + reloadDrop,
+                                tf.offsetZ + recoilZ,
                             )
-                            Matrix.rotateM(transformMatrix, 0, -18f + recoilPitch - reloadTilt * 0.4f, 1f, 0f, 0f)
-                            Matrix.rotateM(transformMatrix, 0, -162f, 0f, 1f, 0f)
-                            Matrix.rotateM(transformMatrix, 0, reloadTilt, 0f, 0f, 1f)
-                            Matrix.scaleM(transformMatrix, 0, 0.58f, 0.58f, 0.58f)
+                            Matrix.rotateM(transformMatrix, 0, tf.pitchDeg + recoilPitch - reloadTilt * 0.4f, 1f, 0f, 0f)
+                            Matrix.rotateM(transformMatrix, 0, tf.yawDeg, 0f, 1f, 0f)
+                            Matrix.rotateM(transformMatrix, 0, tf.rollDeg + reloadTilt, 0f, 0f, 1f)
+                            Matrix.scaleM(transformMatrix, 0, tf.scale, tf.scale, tf.scale)
                             tm.setTransform(inst, transformMatrix)
                         }
                     }
@@ -265,6 +379,7 @@ private fun FilamentWeaponView(
 private fun WeaponFallback25DView(
     spec: ProceduralFallback25D,
     skin: WeaponSkin,
+    customSkinBitmap: Bitmap?,
     animState: WeaponAnimState,
     modifier: Modifier = Modifier,
 ) {
@@ -316,7 +431,17 @@ private fun WeaponFallback25DView(
                     }
                     close()
                 }
-                drawPath(frontPath, color = faceColor)
+                if (idx == 0 && customSkinBitmap != null) {
+                    clipPath(frontPath) {
+                        drawImage(
+                            image = customSkinBitmap.asImageBitmap(),
+                            dstOffset = IntOffset(ox.toInt(), oy.toInt()),
+                            dstSize = IntSize(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1)),
+                        )
+                    }
+                } else {
+                    drawPath(frontPath, color = faceColor)
+                }
                 drawPath(
                     frontPath,
                     color = accentTint.copy(alpha = 0.72f),
@@ -332,6 +457,8 @@ private fun EnemyLayer25D(
     enemies: List<EnemyRenderEntity>,
     droneSpec: ProceduralFallback25D,
     zombieSpec: ProceduralFallback25D,
+    droneSkinBitmap: Bitmap?,
+    zombieSkinBitmap: Bitmap?,
     swayTimeSec: Float,
     globalScale: Float,
 ) {
@@ -341,6 +468,7 @@ private fun EnemyLayer25D(
 
         enemies.forEachIndexed { idx, entity ->
             val spec = if (entity.isDrone) droneSpec else zombieSpec
+            val customSkin = if (entity.isDrone) droneSkinBitmap else zombieSkinBitmap
             val bobY = if (entity.isDrone) sin(swayTimeSec * 2.6f + idx) * 14f else 0f
             val boxW = 140f * entity.scale * globalScale
             val boxH = (if (entity.isDrone) 120f else 190f) * entity.scale * globalScale
@@ -348,8 +476,8 @@ private fun EnemyLayer25D(
             val oy = entity.normY * sh - boxH / 2f + bobY
             val accent = Color(spec.accentHex)
 
-            spec.layers.forEach { layer ->
-                if (layer.points.size < 3) return@forEach
+            spec.layers.forEachIndexed { layerIdx, layer ->
+                if (layer.points.size < 3) return@forEachIndexed
                 val path = Path().apply {
                     val f = layer.points.first()
                     moveTo(ox + f.x * boxW, oy + f.y * boxH)
@@ -359,7 +487,17 @@ private fun EnemyLayer25D(
                     }
                     close()
                 }
-                drawPath(path, color = Color(layer.fillHex))
+                if (layerIdx == 0 && customSkin != null) {
+                    clipPath(path) {
+                        drawImage(
+                            image = customSkin.asImageBitmap(),
+                            dstOffset = IntOffset(ox.toInt(), oy.toInt()),
+                            dstSize = IntSize(boxW.toInt().coerceAtLeast(1), boxH.toInt().coerceAtLeast(1)),
+                        )
+                    }
+                } else {
+                    drawPath(path, color = Color(layer.fillHex))
+                }
                 drawPath(path, color = accent.copy(alpha = 0.8f), style = Stroke(width = 2f))
             }
 

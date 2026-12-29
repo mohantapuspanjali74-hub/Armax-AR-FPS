@@ -271,6 +271,35 @@ object ProceduralFallbacks {
         ),
     )
 
+    val SUPPLY_CRATE = ProceduralFallback25D(
+        id = "supply_crate",
+        displayName = "Supply Crate",
+        category = ModelCategory.PROP,
+        accentHex = 0xFFFFB300,
+        layers = listOf(
+            // Crate body
+            PolyLayer25D(
+                points = listOf(NormPoint(0.20f, 0.34f), NormPoint(0.80f, 0.34f), NormPoint(0.80f, 0.80f), NormPoint(0.20f, 0.80f)),
+                fillHex = 0xFF2D4759,
+                depthFillHex = 0xFF16242E,
+                depthOffsetX = 0.04f,
+                depthOffsetY = -0.04f,
+            ),
+            // Reinforcement lid
+            PolyLayer25D(
+                points = listOf(NormPoint(0.18f, 0.28f), NormPoint(0.82f, 0.28f), NormPoint(0.82f, 0.38f), NormPoint(0.18f, 0.38f)),
+                fillHex = 0xFFD84315,
+                depthFillHex = 0xFF7B240C,
+            ),
+            // Tactical amber cross-stripe
+            PolyLayer25D(
+                points = listOf(NormPoint(0.45f, 0.38f), NormPoint(0.55f, 0.38f), NormPoint(0.55f, 0.80f), NormPoint(0.45f, 0.80f)),
+                fillHex = 0xFFFFB300,
+                depthFillHex = 0xFF996B00,
+            ),
+        ),
+    )
+
     val allById: Map<String, ProceduralFallback25D> = listOf(
         PISTOL,
         RIFLE,
@@ -281,5 +310,6 @@ object ProceduralFallbacks {
         RPG7,
         DRONE,
         ZOMBIE,
+        SUPPLY_CRATE,
     ).associateBy { it.id }
 }

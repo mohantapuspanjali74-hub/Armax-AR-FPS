@@ -3,7 +3,8 @@
 **Game:** Armax — Offline AR FPS LAN Multiplayer Game  
 **Creator:** promyth 74  
 **Package:** `com.promyth74.armax`  
-**Current Phase:** Phase 7 — Custom HUD Editor & Complete BGMI/Free Fire Settings UI
+**Version:** `1.0.0-phase8` (`versionCode = 8`)  
+**Current Phase:** Phase 8 (Final) — Custom Assets Upload Studio, Audio Engine & Final Build Polish
 
 ---
 
@@ -47,37 +48,43 @@ Armax-AR-FPS/
 │   │   ├── java/com/promyth74/armax/
 │   │   │   ├── ArmaxApplication.kt
 │   │   │   ├── MainActivity.kt               # Dark edge-to-edge host launching ArmaxNavHost
-│   │   │   ├── ar/ (ArCameraEngine, ArCoreHelper, RuntimeCapabilities)
+│   │   │   ├── ar/ (ArCameraEngine, ArCoreHelper, RuntimeCapabilities, ThermalEcoGuard)
 │   │   │   ├── arsenal/WeaponRegistry.kt     # 7 weapons + skins
+│   │   │   ├── assets/ (CustomAssetRegistry, ModelCatalog, ProceduralFallback25D)
+│   │   │   ├── audio/ (ArmaxAudioEngine, ProceduralSfxGenerator)
 │   │   │   ├── game/ (MatchEngine, SurvivalSystem)
 │   │   │   ├── haptics/HapticsEngine.kt
+│   │   │   ├── hud/HudLayout.kt              # 13 elements, 3 claw presets, JSON serialization
 │   │   │   ├── lan/
 │   │   │   │   ├── LanNetworkManager.kt      # TCP (50741) + UDP (50742) 15Hz & subnet discovery
 │   │   │   │   └── QrPairingManager.kt       # Offline ZXing BarcodeEncoder & ScanContract
 │   │   │   ├── radar/
 │   │   │   │   └── OfflineGpsRadar.kt        # FusedLocation (GNSS) + Haversine + relative bearing
-│   │   │   ├── render/HybridRenderer.kt      # Translucent Filament 3D + instant 2.5D fallback
+│   │   │   ├── render/HybridRenderer.kt      # Translucent Filament 3D + ModelCalibrationPreview + 2.5D fallback + custom skins
 │   │   │   ├── vision/ (OfflinePoseHitDetector, TeamColorSampler)
-│   │   │   ├── assets/ (ModelCatalog, ProceduralFallback25D)
 │   │   │   ├── data/SettingsRepository.kt    # Jetpack DataStore Preferences persistence
-│   │   │   ├── navigation/ArmaxNavHost.kt    # Type-safe Compose Navigation graph
+│   │   │   ├── navigation/ArmaxNavHost.kt    # Type-safe Compose Navigation graph + singleton audio routing
 │   │   │   └── ui/
-│   │   │       ├── ArmaxHomeScreen.kt        # Full AR combat + survival + compass/UAV radar HUD
+│   │   │       ├── ArmaxHomeScreen.kt        # Full AR combat + survival + dynamic HUD + audio/haptics
 │   │   │       ├── Fallback25DRenderer.kt
 │   │   │       ├── arena/ (CombatOverlayCanvas, GpsRadarHud, HitboxSkeletonOverlay, MatchSummaryScreen, SurvivalHudOverlay)
 │   │   │       ├── armory/ArmoryScreen.kt
+│   │   │       ├── hud/ (CustomHudEditorScreen, HudAnchorModifier)
 │   │   │       ├── lan/ (HostLanScreen, JoinLanScreen)
 │   │   │       ├── splash/SplashLoadingScreen.kt
 │   │   │       ├── lobby/ (LobbyScreen w/ Custom Rules, WeaponShowcaseStage, CreditsModal)
-│   │   │       ├── settings/SettingsScreen.kt
-│   │   │       ├── studio/CustomAssetsScreen.kt
+│   │   │       ├── settings/SettingsScreen.kt # 6-tab BGMI/Free Fire Settings UI
+│   │   │       ├── studio/ (CustomAssetStudioScreen, CustomAssetsScreen wrapper)
 │   │   │       └── common/TacticalModulePlaceholder.kt
 │   │   └── res/
 │   └── src/test/java/com/promyth74/armax/
+│       ├── ar/ThermalEcoGuardTest.kt
 │       ├── arsenal/WeaponRegistryTest.kt
-│       ├── assets/ModelCatalogTest.kt
+│       ├── assets/ (CustomAssetRegistryTest, ModelCatalogTest)
+│       ├── audio/ProceduralSfxGeneratorTest.kt
 │       ├── data/SettingsValidationTest.kt
 │       ├── game/ (MatchEngineTest, SurvivalSystemTest)
+│       ├── hud/HudLayoutTest.kt
 │       ├── lan/LanAndQrProtocolTest.kt
 │       ├── radar/OfflineGpsRadarMathTest.kt
 │       └── vision/ (HitDetectorMathTest, TeamColorSamplerTest)
@@ -89,7 +96,7 @@ Armax-AR-FPS/
 
 ## 3. Permissions Declared (`app/src/main/AndroidManifest.xml`)
 
-- `CAMERA`, `VIBRATE`, offline LAN (`INTERNET`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`), optional `ACCESS_FINE_LOCATION` & `ACCESS_COARSE_LOCATION`.
+- `CAMERA` (required for AR viewfinder, runtime rationale gate), `VIBRATE`, offline LAN (`INTERNET`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_MULTICAST_STATE`), optional `ACCESS_FINE_LOCATION` & `ACCESS_COARSE_LOCATION` (explained clearly as optional offline GNSS radar).
 - All hardware features (`camera`, `camera.autofocus`, `camera.ar`, `location.gps`, `wifi`) marked `android:required="false"`.
 
 ---
@@ -108,9 +115,10 @@ Armax-AR-FPS/
 
 ---
 
-## 5. Workflow B Starter Assets (`app/src/main/assets/models/basic/`)
+## 5. Assets Architecture (Workflow A Custom + Workflow B Starter)
 
-CC0 1.0 public-domain `.glb` models from [`Touhid-HZ/shooter-asset-library`](https://github.com/Touhid-HZ/shooter-asset-library) (Kenney & Quaternius). Workflow A custom overrides in `filesDir/custom_assets/models/<name>.glb` take automatic priority.
+### Workflow B Starter Assets (`app/src/main/assets/models/basic/`)
+CC0 1.0 public-domain `.glb` models from [`Touhid-HZ/shooter-asset-library`](https://github.com/Touhid-HZ/shooter-asset-library) (Kenney & Quaternius).
 
 | File | Weapon / Entity | Source | Size |
 |---|---|---|---|
@@ -124,14 +132,18 @@ CC0 1.0 public-domain `.glb` models from [`Touhid-HZ/shooter-asset-library`](htt
 | `drone.glb` | Eye Drone | `assets/sci-fi/q-scifi-ess-enemy-eyedrone.glb` | ~768 KB |
 | `zombie.glb` | Zombie | `assets/buildings/k-graveyard-character-zombie.glb` | ~240 KB |
 
-Offline ML & Custom Assets:
-- `app/src/main/assets/models/pose_landmarker_lite.task` (auto-downloaded in CI, gitignored)
-- `filesDir/custom_assets/loading_bg.png` (Custom Assets Studio wallpaper)
-- `filesDir/custom_assets/weapon_skin.png` (Armory custom PNG skin texture)
+### Workflow A User Custom Storage (`filesDir/custom_assets/`)
+- `models/<glbFileName>`: 10 custom `.glb` slots (7 guns + Zombie + Drone + Supply Crate), validated by `"glTF"` binary magic bytes (25 MB max).
+- `model_transforms.json`: Per-model FPS calibration (`scale`, `offsetX/Y/Z`, `yawDeg/pitchDeg/rollDeg`).
+- `skins/<id>.png`: Custom 2.5D gun, enemy, and supply crate PNG textures (auto-scaled, max 12 MB source).
+- `loading_bg.png`: Custom Splash loading wallpaper.
+- `bgm/<slot>.{mp3,wav,ogg}`: Lobby, Combat, and Victory/Defeat looping tracks (30 MB max).
+- `sfx/<event>.{mp3,wav,ogg}`: 19 per-event SFX overrides (6 MB max) loaded immediately into `SoundPool`.
+- `app/src/main/assets/models/pose_landmarker_lite.task`: Auto-downloaded by CI (gitignored).
 
 ---
 
-## 6. Completed Phases
+## 6. Completed Phases (All 8 Phases Shipped)
 
 - [x] **Phase 1 — Foundation & CI** (`cb1af57`, CI `#52337675892`)
 - [x] **Phase 2 — Esports Tactical UI, Splash, Lobby & DataStore Persistence** (`668225e`, `0ed4679`, CI `#52340159240`)
@@ -139,23 +151,10 @@ Offline ML & Custom Assets:
 - [x] **Phase 4 — Arsenal, Hybrid 3D/2.5D Rendering, Combat HUD VFX & Haptics** (`f02ec60`, CI `#52343125969`)
 - [x] **Phase 5 — Game Modes & BGMI/Free Fire Survival Systems** (`29bfeb5`, CI `#52345101625`)
 - [x] **Phase 6 — Offline LAN Networking & Optional GPS Direction Radar** (`54ffcf6`, CI `#52346579894`)
-  - **`LanNetworkManager.kt`:** KryoNet-inspired pure Kotlin Coroutines **TCP (`50741`) + UDP (`50742`)** engine with zero cloud/internet dependencies: reliable lobby join/ready, team sync, mode & custom rules, weapon/skin IDs, shot/hit verification, survival events, safe zone sync, kill feed, **15Hz** player telemetry UDP loop, and local subnet broadcast discovery for **Nearby LAN Rooms**.
-  - **`QrPairingManager.kt` + `HostLanScreen.kt` + `JoinLanScreen.kt`:** Offline ZXing `BarcodeEncoder` QR generation encoding `{ip, tcpPort, udpPort, roomName, mode, hostName}`, manual IP fallback, offline `ScanContract` QR scanner, and one-tap Nearby Room discovery.
-  - **`OfflineGpsRadar.kt` + `GpsRadarHud.kt`:** Offline GNSS `FusedLocationProviderClient` + `TYPE_ROTATION_VECTOR` compass azimuth, exact **Haversine distance (m)** and **relative bearing (`-180°..+180°`)**, BGMI-style **Top HUD Compass Bar**, and **Corner UAV Sweep Radar** with shrinking BR Safe Zone circle. Cleanly degrades to Compass-Only / Indoor Virtual mode when GPS is off or unavailable.
-  - Unit tests (`LanAndQrProtocolTest.kt`, `OfflineGpsRadarMathTest.kt`).
-- [x] **Phase 7 — Custom HUD Editor & Complete BGMI/Free Fire Settings UI**
-  - **`HudLayout.kt` + `HudAnchorModifier.kt` (`HudAnchorBox`):** `@Serializable` schema for all 13 customizable HUD elements (**Fire Left, Fire Right, Scope/ADS, Reload, Weapon Slots 1–3, Medkit Wheel, Revive/Recall, Top Compass, Corner UAV Radar, Kill Feed, HP/Armor Bar**) with bounds clamping (`[0.05..0.95]` pos, `50%–180%` scale, `20%–100%` opacity), 3 saveable presets (**2-FINGER, 3-FINGER CLAW, 4-FINGER CLAW**), and a shared `Layout`-based `HudAnchorBox` ensuring exact per-element hit-testing bounds.
-  - **`CustomHudEditorScreen.kt`:** Fullscreen interactive editor over a tactical grid with drag-to-move, Scale/Opacity sliders, collapsible inspector card, 3 preset chips, Undo stack, Reset to Default, and DataStore Save. Dynamically applied live inside `ArmaxHomeScreen.kt`.
-  - **`SettingsScreen.kt` (6 Tabs):**
-    - **Graphics & Performance:** Low / Balanced / HD presets, 30 / 60 FPS cap, Camera 480p / 720p, Renderer (`Auto / 3D Filament GLB / 2.5D Fast Sprite`), **Thermal / Eco Guard**, and Operator Profile (callsign + team preference).
-    - **Controls & Sensitivity:** Gyroscope (`OFF / SCOPE ON / ALWAYS ON`), Auto-Fire, Aim Assist + Radius slider, Camera / ADS / 4x / 8x / Gyro sensitivities, and **Open HUD Editor** launcher.
-    - **AR & GPS:** ARCore (`AUTO / FORCE OFF`) with live hardware badge via `RuntimeCapabilityProbe`, GPS Radar (`ON / OFF / COMPASS ONLY`), Team HSV Friendly-Fire Tolerance slider, Debug AI Hitbox Skeleton toggle.
-    - **Audio:** Master, SFX, BGM, and UI sliders + **Open Custom Audio Studio** link.
-    - **Haptics:** Master toggle + `OFF / LIGHT / MEDIUM / HEAVY` chip selectors for Gunfire, Hit Confirm, Headshot, Damage Taken, and Explosions with live preview taps (`HapticsEngine.previewLevel`).
-    - **About:** Armax emblem, version (`0.7.0-phase7`), **"Created by promyth 74"**, and open-source attributions.
-  - **`ThermalEcoGuard.kt`:** Wired into `ArCameraEngine.kt` using `PowerManager.OnThermalStatusChangedListener` (API 29+) to auto-throttle MediaPipe pose inference (`15 / 8 / 4 FPS`) when heating up.
-  - Unit tests (`HudLayoutTest.kt`, `ThermalEcoGuardTest.kt`, extended `SettingsValidationTest.kt`).
-
-## 7. Planned Next Phases
-
-- [ ] **Phase 8 (Optional Polish):** Procedural offline SFX audio engine, LAN in-match state binding polish, and release signing checklist.
+- [x] **Phase 7 — Custom HUD Editor & Complete BGMI/Free Fire Settings UI** (`9c28cff`, `3ba5655`, CI `#52409010690`)
+- [x] **Phase 8 (Final) — Custom Assets Upload Studio, Audio Engine & Final Polish**
+  - **`CustomAssetRegistry.kt`:** SAF copy, file-size limits, `.glb` magic-header validation, audio extension sniffing, image scaling/PNG export, `ModelTransform` JSON persistence, and Reset-to-Default per slot across 10 models (including Supply Crate), 10 skins + loading screen, 3 BGM tracks, and 19 per-event SFX slots.
+  - **`CustomAssetStudioScreen.kt`:** 4-tab studio using Android Storage Access Framework (`ActivityResultContracts.OpenDocument`), featuring **FPS Model Transform Calibrator** (Scale, X/Y/Z Offset, Yaw/Pitch/Roll + live 3D Filament / 2.5D fallback preview via `ModelCalibrationPreview`), **Meshy AI Export Guide** modal (3k–8k triangles, Low Poly, `.glb` format), thumbnail previews, and live audio preview/reset controls.
+  - **`ArmaxAudioEngine.kt` + `ProceduralSfxGenerator.kt`:** Zero-latency `SoundPool` loading user custom SFX first with built-in PCM-16 WAV fallbacks for all 19 events, plus looping `MediaPlayer` BGM strictly honoring Settings volume sliders (`master`, `sfx`, `music`, `ui`). Wired into `ArmaxNavHost.kt` and `ArmaxHomeScreen.kt`.
+  - **Hybrid Renderer Upgrades:** Live calibrated `ModelTransform` applied in `FilamentWeaponView`, plus custom 2.5D PNG skin clipping in `WeaponFallback25DView` & `EnemyLayer25D`.
+  - **Final QA & Polish:** Verified required Camera vs optional offline GNSS GPS permission prompts (`strings.xml`), verified **Armax** and **promyth 74** credits across Splash, Lobby, Credits Modal, and Settings About tab, bumped to `1.0.0-phase8` (`versionCode = 8`), added unit tests (`CustomAssetRegistryTest.kt`, `ProceduralSfxGeneratorTest.kt`).

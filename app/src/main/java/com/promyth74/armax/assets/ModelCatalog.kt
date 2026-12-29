@@ -6,6 +6,7 @@ import java.io.File
 enum class ModelCategory {
     WEAPON,
     ENEMY,
+    PROP,
 }
 
 data class ModelEntry(
@@ -47,6 +48,17 @@ object ModelCatalog {
         ModelEntry("zombie", "Zombie", ModelCategory.ENEMY, "zombie.glb", "$BASIC_MODELS_DIR/zombie.glb", ProceduralFallbacks.ZOMBIE),
     )
 
+    val SUPPLY_CRATE_ENTRY = ModelEntry(
+        id = "supply_crate",
+        displayName = "Supply Crate",
+        category = ModelCategory.PROP,
+        glbFileName = "supply_crate.glb",
+        glbAssetPath = "$BASIC_MODELS_DIR/supply_crate.glb",
+        fallback25D = ProceduralFallbacks.SUPPLY_CRATE,
+    )
+
+    val ALL_CUSTOM_ENTRIES: List<ModelEntry> = BASIC_ENTRIES + SUPPLY_CRATE_ENTRY
+
     fun resolveAll(context: Context): List<ResolvedModel> =
         BASIC_ENTRIES.map { resolve(context, it) }
 
@@ -58,7 +70,7 @@ object ModelCatalog {
             "sniper" -> "awm"
             else -> id
         }
-        val entry = BASIC_ENTRIES.firstOrNull { it.id == canonical } ?: BASIC_ENTRIES.first()
+        val entry = ALL_CUSTOM_ENTRIES.firstOrNull { it.id == canonical } ?: BASIC_ENTRIES.first()
         return resolve(context, entry)
     }
 

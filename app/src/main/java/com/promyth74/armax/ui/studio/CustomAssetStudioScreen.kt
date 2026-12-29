@@ -29,9 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -279,7 +279,7 @@ fun CustomAssetStudioScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(Icons.Rounded.HelpOutline, contentDescription = "Meshy AI Guide", tint = TacticalAmber, modifier = Modifier.size(16.dp))
+                    Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "Meshy AI Guide", tint = TacticalAmber, modifier = Modifier.size(16.dp))
                     Text("MESHY", style = MaterialTheme.typography.labelSmall, color = TacticalAmber, fontWeight = FontWeight.Bold)
                 }
             }
@@ -344,7 +344,7 @@ fun CustomAssetStudioScreen(
                         TacticalActionButton(
                             label = "MESHY AI EXPORT GUIDE (3K–8K TRIS · .GLB)",
                             onClick = { showMeshyGuide = true },
-                            icon = Icons.Rounded.HelpOutline,
+                            icon = Icons.AutoMirrored.Rounded.HelpOutline,
                             accentColor = TacticalAmber,
                             filled = false,
                             modifier = Modifier.fillMaxWidth(),

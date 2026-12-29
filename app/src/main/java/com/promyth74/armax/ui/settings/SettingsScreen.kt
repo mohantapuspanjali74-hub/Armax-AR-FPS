@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -89,7 +89,7 @@ private enum class SettingsTab(
     GRAPHICS("GRAPHICS", Icons.Rounded.Speed, TacticalCyan),
     CONTROLS("CONTROLS", Icons.Rounded.Tune, TacticalAmber),
     AR_GPS("AR & GPS", Icons.Rounded.GpsFixed, TacticalGreen),
-    AUDIO("AUDIO", Icons.Rounded.VolumeUp, TacticalCyan),
+    AUDIO("AUDIO", Icons.AutoMirrored.Rounded.VolumeUp, TacticalCyan),
     HAPTICS("HAPTICS", Icons.Rounded.Vibration, TacticalAmber),
     ABOUT("ABOUT", Icons.Rounded.Info, TacticalCyan),
 }

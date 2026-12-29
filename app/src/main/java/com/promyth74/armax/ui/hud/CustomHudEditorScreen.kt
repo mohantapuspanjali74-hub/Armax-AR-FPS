@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.LocalHospital
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
@@ -360,7 +360,7 @@ fun CustomHudEditorScreen(
                                     commitProfile(prev)
                                 }
                             },
-                            icon = Icons.Rounded.Undo,
+                            icon = Icons.AutoMirrored.Rounded.Undo,
                             accentColor = if (undoStack.isNotEmpty()) TacticalCyan else TacticalMuted,
                             filled = false,
                             modifier = Modifier.weight(1f),

@@ -13,15 +13,45 @@ android {
         applicationId = "com.promyth74.armax"
         minSdk = 30
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.0-phase8"
+        versionCode = 1
+        versionName = "1.0.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val releaseKeystorePath = System.getenv("ARMAX_KEYSTORE_PATH")
+    val releaseStorePassword = System.getenv("ARMAX_STORE_PASSWORD")
+    val releaseKeyAlias = System.getenv("ARMAX_KEY_ALIAS")
+    val releaseKeyPassword = System.getenv("ARMAX_KEY_PASSWORD")
+    val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
+        file(releaseKeystorePath).exists() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            } else {
+                // Local non-CI fallback only when release keystore env vars are unset.
+                initWith(getByName("debug"))
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -39,8 +69,8 @@ android {
     }
 
     androidResources {
-        // Keep binary 3D models and MediaPipe task files uncompressed for fast mmap/streaming loads.
-        noCompress += listOf("glb", "task")
+        // Keep binary ML and 3D model files uncompressed for native mmap/streaming loads.
+        noCompress += listOf("task", "glb", "gltf", "tflite")
     }
 
     compileOptions {

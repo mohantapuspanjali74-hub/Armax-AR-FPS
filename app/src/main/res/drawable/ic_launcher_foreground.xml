@@ -4,18 +4,30 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Outer subtle cyan aura ring -->
+    <path
+        android:fillColor="#1A00E5FF"
+        android:pathData="M54,18L85.5,35.8L85.5,72.2L54,90L22.5,72.2L22.5,35.8Z" />
+    <!-- Hexagonal tactical shield frame (matching ArmaxEmblem) -->
+    <path
+        android:fillColor="#131A26"
+        android:pathData="M54,24L80.4,37.8L80.4,70.2L54,84L27.6,70.2L27.6,37.8Z"
+        android:strokeWidth="2.8"
+        android:strokeColor="#00E5FF"
+        android:strokeLineJoin="round" />
+    <!-- Stylized tactical amber "A" chevron core -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M54,36.6L67.8,67.8L60.0,67.8L54,52.8L48.0,67.8L40.2,67.8Z" />
+    <!-- Precision cyan crossbar reticle lines -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M54,28A26,26 0,1 1,53.99 28Z"
-        android:strokeWidth="4"
-        android:strokeColor="#28E0C4" />
-    <path
-        android:fillColor="#28E0C4"
-        android:pathData="M54,48A6,6 0,1 1,53.99 48Z" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M54,20L54,36M54,72L54,88M20,54L36,54M72,54L88,54"
-        android:strokeWidth="4"
-        android:strokeColor="#FFB020"
+        android:pathData="M32.4,58.2L48.6,58.2M59.4,58.2L75.6,58.2"
+        android:strokeWidth="2.4"
+        android:strokeColor="#00E5FF"
         android:strokeLineCap="round" />
+    <!-- Crisp center reticle dot -->
+    <path
+        android:fillColor="#EDF4FB"
+        android:pathData="M54,55.8A2.4,2.4 0,1 1,53.99 55.8Z" />
 </vector>

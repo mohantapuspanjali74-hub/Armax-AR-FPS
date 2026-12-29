@@ -3,8 +3,8 @@
 **Game:** Armax — Offline AR FPS LAN Multiplayer Game  
 **Creator:** promyth 74  
 **Package:** `com.promyth74.armax`  
-**Version:** `1.0.0-phase8` (`versionCode = 8`)  
-**Current Phase:** Phase 8 (Final) — Custom Assets Upload Studio, Audio Engine & Final Build Polish
+**Version:** `1.0.0` (`versionCode = 1`, universal `arm64-v8a` + `armeabi-v7a`)  
+**Current Phase:** `v1.0.0` Production Release Ready (All 8 Phases + Automated GitHub Release)
 
 ---
 
@@ -162,3 +162,9 @@ CC0 1.0 public-domain `.glb` models from [`Touhid-HZ/shooter-asset-library`](htt
   - Added Google's official Maven Central mirror (`https://maven-central.storage-download.googleapis.com/maven2/`) before `mavenCentral()` in both `pluginManagement` and `dependencyResolutionManagement` inside `settings.gradle.kts` to avoid HTTP 429 rate limits (unblocking local Gradle builds in the VM).
   - Added `./gradlew testDebugUnitTest --no-daemon` to `.github/workflows/android-apk.yml` ahead of `assembleDebug` so all **40 JUnit unit tests** are verified in CI on every build.
   - Fixed a real Energy Drink boost drain timing bug in `SurvivalSystem.tick` caught by `SurvivalSystemTest.energyDrinkAddsBoostAndRegeneratesHp` (boost now drains only for time elapsed after cast completion).
+- [x] **Production Release `v1.0.0` — Release Ready:**
+  - Configured `versionCode = 1`, `versionName = "1.0.0"`, `ndk.abiFilters = ["arm64-v8a", "armeabi-v7a"]`, env-driven release signing (`ARMAX_KEYSTORE_PATH` etc., with local debug fallback), R8 minification & resource shrinking, and `noCompress += ["task", "glb", "gltf", "tflite"]` in `app/build.gradle.kts`.
+  - Hardened `app/proguard-rules.pro` for MediaPipe/Protobuf, Filament, ARCore, `kotlinx.serialization`, ZXing, CameraX, `lan`/`network` packets, and `BuildConfig`.
+  - Upgraded adaptive launcher icon (`ic_launcher` + `ic_launcher_round` + Android 13+ monochrome layer) to the dark obsidian/cyan/amber **ARMAX** hexagonal crosshair-chevron emblem.
+  - Rewrote `README.md` with full feature overview, device matrix, offline LAN QR guide, Meshy AI `.glb`/audio import guide, build commands, and **promyth 74** credits.
+  - Added `.github/workflows/release.yml` using Node 24 actions (`actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6`, `softprops/action-gh-release@v3`) with smart keystore setup (Secrets or ephemeral RSA-2048 fallback), SHA-256 checksums, and one-tap `workflow_dispatch` or `v*.*.*` tag publishing.

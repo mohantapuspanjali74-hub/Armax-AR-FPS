@@ -4,10 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Deep obsidian slate backdrop -->
     <path
-        android:fillColor="#0A0E12"
+        android:fillColor="#0B0F17"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle cyber-tactical angled diamond sheen -->
     <path
-        android:fillColor="#13222B"
+        android:fillColor="#111927"
         android:pathData="M0,54L54,0L108,54L54,108Z" />
+    <!-- Corner framing hairlines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M0,22L22,0M86,0L108,22M108,86L86,108M22,108L0,86"
+        android:strokeWidth="1.5"
+        android:strokeColor="#1E3144" />
 </vector>
